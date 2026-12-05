@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests the NodifyMath data-flow engine and nodes (no WPF needed). Run with: dotnet run -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="MathParser.org-mXparser" Version="5.1.0" />
+    <PackageReference Include="MathNet.Symbolics" Version="0.24.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\NX-StarWave\Advance_Windows\NodifyMath\Engine\*.cs" Link="Linked\Engine\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Advance_Windows\NodifyMath\Nodes\*.cs" Exclude="..\NX-StarWave\Advance_Windows\NodifyMath\Nodes\*.Wpf.cs" Link="Linked\Nodes\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Advance_Windows\NodeNetwork_Math\NodeNetwork_Classes\Node_Waveform_Model.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Advance_Windows\NodeNetwork_Math\NodeNetwork_Classes\Node_Categories.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Advance_Windows\NodeNetwork_Math\NodeNetwork_Classes\Custom_Math_Expression_Class\*.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Advance_Windows\NodeNetwork_Math\Helper_Windows\Create_Custom_Math_Expression_Node_Window\ViewModels\Expression_Table_ViewModel.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Axis_Scale_Config\Axis_Config.cs" Link="Linked\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

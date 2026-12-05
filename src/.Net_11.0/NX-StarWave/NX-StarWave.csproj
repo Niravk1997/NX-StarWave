@@ -1,0 +1,91 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows 10 SDK version lets ReactiveUI.WPF use its modern .NET build instead of the .NET Framework one -->
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
+    <!-- Produce NX_StarWave.exe and copy the native SQLite DLL for Windows x64 -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>NX_StarWave</RootNamespace>
+    <AssemblyName>NX_StarWave</AssemblyName>
+    <StartupObject>NX_StarWave.App</StartupObject>
+    <ApplicationIcon>ICON.ico</ApplicationIcon>
+    <LangVersion>latest</LangVersion>
+
+    <!-- Existing Properties/AssemblyInfo.cs already declares these attributes -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+
+    <!-- Lets the project be compile-checked on Linux/macOS build servers -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+
+    <!-- Legacy code base: keep the ported build quiet about style-level warnings -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS0168;CS0169;CS0414;CS0649;CS8632;CA1416;SYSLIB0014</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="NX-StarWave.csproj.old" />
+    <Resource Include="ICON.ico" />
+    <Resource Include="Assets\icon.png" />
+    <Resource Include="Assets\icon.ico" />
+    <Resource Include="NX-StarWave\Assets\Draw_Mode_ICONs\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UI -->
+    <!-- 2.4.11+ required: 2.4.9 found the window handle via reflection on Window.CriticalHandle, which
+         .NET 10+ removed, so MetroWindows could not be dragged (MahApps issue #4554) -->
+    <PackageReference Include="MahApps.Metro" Version="2.4.11" />
+    <PackageReference Include="ControlzEx" Version="5.0.2" />
+    <PackageReference Include="Dirkster.AvalonDock" Version="4.60.1" />
+    <PackageReference Include="Dirkster.AvalonDock.Themes.VS2013" Version="4.60.1" />
+    <PackageReference Include="PixiEditor.ColorPicker" Version="3.3.1" />
+
+    <!-- Plotting: stay on ScottPlot 4 for the port; ScottPlot 5 is a different API -->
+    <PackageReference Include="ScottPlot" Version="4.1.59" />
+    <PackageReference Include="ScottPlot.WPF" Version="4.1.59" />
+
+    <!-- Node editor -->
+    <PackageReference Include="NodeNetwork" Version="6.0.0" />
+    <PackageReference Include="NodeNetworkToolkit" Version="6.0.0" />
+    <!-- NodeNetwork pulls in log4net 2.0.12 (known vulnerability GHSA-4f7c-pmjv-c25w); 3.6.0 is unaffected and keeps LogManager.GetLogger, the only API NodeNetwork calls -->
+    <PackageReference Include="log4net" Version="3.6.0" />
+    <!-- NodeNetwork 6.0.0 (latest) is compiled against ReactiveUI 13.2.18 / DynamicData 7.1.1 / Splat 11.0.1.
+         Newer DynamicData changed method signatures NodeNetwork calls (IConnectableCache.Connect,
+         ObservableListEx.OnItemRemoved, ObservableCacheEx.Bind), which threw MissingMethodException and
+         crashed the app when the NodeNetwork Calculator opened. Keep this whole stack on these versions. -->
+    <PackageReference Include="ReactiveUI" Version="13.2.18" />
+    <PackageReference Include="ReactiveUI.WPF" Version="13.2.18" />
+    <PackageReference Include="DynamicData" Version="7.1.1" />
+    <PackageReference Include="Splat" Version="11.0.1" />
+    <PackageReference Include="Splat.Drawing" Version="11.0.1" />
+
+    <!-- NodifyMath node editor -->
+    <PackageReference Include="Nodify" Version="7.3.0" />
+
+    <!-- Math -->
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <PackageReference Include="MathNet.Symbolics" Version="0.24.0" />
+    <PackageReference Include="MathParser.org-mXparser" Version="5.1.0" />
+
+    <!-- Data, web, I/O -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- Only ADO.NET (SQLiteConnection) is used; Entity Framework 6 was referenced but never used -->
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.116" />
+    <PackageReference Include="Watson" Version="4.3.4" />
+    <PackageReference Include="System.IO.Ports" Version="9.0.0" />
+    <PackageReference Include="System.Management" Version="9.0.0" />
+
+    <!--
+      VISA.NET: the old build referenced Ivi.Visa 5.11 from the GAC, which modern .NET cannot load.
+      The IVI Foundation's VISA.NET 7+/8.x shared components support modern .NET and ship as this package.
+      Your VISA vendor (NI-VISA, Keysight IO Libraries, R&S VISA) must also be a version with .NET (Core) support.
+    -->
+    <PackageReference Include="IviFoundation.Visa" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>

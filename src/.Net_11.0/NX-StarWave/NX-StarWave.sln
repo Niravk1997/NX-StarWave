@@ -1,0 +1,65 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.31424.327
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NX-StarWave", "NX-StarWave.csproj", "{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NX-StarWave.Tests", "..\NX-StarWave.Tests\NX-StarWave.Tests.csproj", "{DD94A641-F025-44E1-97D0-35AAADF24EF1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NodifyMath.Tests", "..\NodifyMath.Tests\NodifyMath.Tests.csproj", "{E58A1539-6CE0-4352-A618-77351EA52576}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Debug|x64.Build.0 = Debug|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Debug|x86.Build.0 = Debug|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Release|x64.ActiveCfg = Release|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Release|x64.Build.0 = Release|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Release|x86.ActiveCfg = Release|Any CPU
+		{3D9B9508-98E0-4706-AFDB-3B9FDE86BB30}.Release|x86.Build.0 = Release|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Debug|x64.Build.0 = Debug|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Debug|x86.Build.0 = Debug|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Release|x64.ActiveCfg = Release|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Release|x64.Build.0 = Release|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Release|x86.ActiveCfg = Release|Any CPU
+		{DD94A641-F025-44E1-97D0-35AAADF24EF1}.Release|x86.Build.0 = Release|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Debug|x64.Build.0 = Debug|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Debug|x86.Build.0 = Debug|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x64.ActiveCfg = Release|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x64.Build.0 = Release|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x86.ActiveCfg = Release|Any CPU
+		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {FDEA1E69-271E-41EB-84AA-F7A64302A3C2}
+	EndGlobalSection
+EndGlobal
