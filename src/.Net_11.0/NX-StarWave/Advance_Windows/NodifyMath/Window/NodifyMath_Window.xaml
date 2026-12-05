@@ -1,4 +1,4 @@
-<mah:MetroWindow
+﻿<mah:MetroWindow
     x:Class="NodifyMath.NodifyMath_Window"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -469,14 +469,35 @@
                                     <RowDefinition/>
                                     <RowDefinition/>
                                     <RowDefinition/>
+                                    <RowDefinition/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="Name" Style="{StaticResource Node_Label}"/>
                                 <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Title, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
                                 <TextBlock Grid.Row="1" Text="Units" Style="{StaticResource Node_Label}"/>
                                 <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Units, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
-                                <TextBlock Grid.Row="2" Text="Input 1" Style="{StaticResource Node_Label}"/>
-                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Inputs[0].Name, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
-                                <colorpicker:PortableColorPicker Grid.Row="2" Grid.Column="2" Width="34" Height="18" Margin="4,0,0,0" SelectedColor="{Binding Settings[0].Color, Mode=TwoWay}"/>
+                                <TextBlock Grid.Row="2" Text="Input 1" Style="{StaticResource Node_Label}" Visibility="{Binding Is_Single_Input_Settings, Converter={StaticResource Bool_Vis}}"/>
+                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Inputs[0].Name, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"
+                                         Visibility="{Binding Is_Single_Input_Settings, Converter={StaticResource Bool_Vis}}"/>
+                                <colorpicker:PortableColorPicker Grid.Row="2" Grid.Column="2" Width="34" Height="18" Margin="4,0,0,0" SelectedColor="{Binding Settings[0].Color, Mode=TwoWay}"
+                                                                 Visibility="{Binding Is_Single_Input_Settings, Converter={StaticResource Bool_Vis}}"/>
+                                <!-- Scope display: name and trace color of C1..C4 (used when the window opens) -->
+                                <ItemsControl Grid.Row="6" Grid.ColumnSpan="3" ItemsSource="{Binding Input_Rows}" Focusable="False"
+                                              Visibility="{Binding Is_Scope_Display, Converter={StaticResource Bool_Vis}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,1">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="44"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Input" Style="{StaticResource Node_Label}"/>
+                                                <TextBox Grid.Column="1" Text="{Binding Port.Name, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                                                <colorpicker:PortableColorPicker Grid.Column="2" Width="34" Height="18" Margin="4,0,0,0" SelectedColor="{Binding Settings.Color, Mode=TwoWay}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <TextBlock Grid.Row="3" Text="Buckets" Style="{StaticResource Node_Label}" Visibility="{Binding Is_Histogram, Converter={StaticResource Bool_Vis}}"/>
                                 <mah:NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding Settings[0].Bucket_Count}" Minimum="1" Interval="10" NumericInputMode="Numbers" FontSize="12" MinHeight="0" Margin="0,1"
                                                    Visibility="{Binding Is_Histogram, Converter={StaticResource Bool_Vis}}"/>

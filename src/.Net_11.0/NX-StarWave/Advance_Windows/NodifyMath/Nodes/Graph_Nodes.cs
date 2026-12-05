@@ -11,11 +11,13 @@ namespace NodifyMath
         FFT,
         Histogram,
         Histogram_2_Inputs,
+        /// <summary>LeCroy WaveRunner-style display with four inputs (C1..C4) and dockable grids.</summary>
+        Scope_Display,
     }
 
     /// <summary>
     /// Display node: forwards every new waveform on its inputs to its graph window
-    /// (YT, FFT, histogram, or a 2-input histogram).
+    /// (YT, FFT, histogram, a 2-input histogram, or the 4-input scope display).
     /// </summary>
     public sealed partial class Graph_Node : Waveform_Node
     {
@@ -45,24 +47,30 @@ namespace NodifyMath
             Kind = kind;
             Category = kind switch
             {
-                Graph_Kind.YT => NodeCategory.YT_Graphs,
+                Graph_Kind.YT or Graph_Kind.Scope_Display => NodeCategory.YT_Graphs,
                 Graph_Kind.FFT => NodeCategory.FFT_Graphs,
                 _ => NodeCategory.Histogram_Graphs,
             };
-            Title = kind == Graph_Kind.Histogram_2_Inputs ? "2 Inputs" : "1 Input";
+            int inputs = kind == Graph_Kind.Scope_Display ? 4 : kind == Graph_Kind.Histogram_2_Inputs ? 2 : 1;
+            Title = inputs == 1 ? "1 Input" : inputs + " Inputs";
             Background_Hex = background_Hex;
             Foreground_Hex = foreground_Hex;
             Units = units;
 
-            int inputs = kind == Graph_Kind.Histogram_2_Inputs ? 2 : 1;
             Settings = new Input_Settings[inputs];
             Last_Keys = new int[inputs];
             Latest_Inputs = new Node_Waveform_Model[inputs];
             for (int i = 0; i < inputs; i++)
             {
-                Add_Input("Input " + (i + 1));
+                Add_Input(kind == Graph_Kind.Scope_Display ? "C" + (i + 1) : "Input " + (i + 1));
                 Settings[i] = new Input_Settings();
                 Last_Keys[i] = -1;
+            }
+            if (kind == Graph_Kind.Scope_Display)
+            {
+                // WaveRunner channel colors: yellow, pink, cyan, green.
+                string[] colors = { "#FFF2E600", "#FFFF5FA2", "#FF27C7FF", "#FF3DE05A" };
+                for (int i = 0; i < inputs; i++) Settings[i].Color = colors[i];
             }
             if (kind == Graph_Kind.Histogram_2_Inputs)
             {
