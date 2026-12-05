@@ -26,6 +26,13 @@
             <local:Bool_To_Visibility_Converter x:Key="Bool_Vis"/>
             <local:Bool_To_Highlight_Converter x:Key="Highlight"/>
             <local:Count_At_Least_Converter x:Key="At_Least"/>
+            <local:Count_Is_Zero_Converter x:Key="Is_Empty"/>
+            <local:Percent_Converter x:Key="Percent"/>
+
+            <!-- Node look: colored header, dark neutral body, light text -->
+            <SolidColorBrush x:Key="Node_Body" Color="#F2202329"/>
+            <SolidColorBrush x:Key="Node_Text" Color="#FFDCE1E7"/>
+            <SolidColorBrush x:Key="Accent" Color="#FF4C9AFF"/>
 
             <Geometry x:Key="Config_ICON">M17.25,12C17.25,12.23 17.23,12.46 17.2,12.68L18.68,13.84C18.81,13.95 18.85,14.13 18.76,14.29L17.36,16.71C17.27,16.86 17.09,16.92 16.93,16.86L15.19,16.16C14.83,16.44 14.43,16.67 14,16.85L13.75,18.7C13.72,18.87 13.57,19 13.4,19H10.6C10.43,19 10.28,18.87 10.25,18.7L10,16.85C9.56,16.67 9.17,16.44 8.81,16.16L7.07,16.86C6.91,16.92 6.73,16.86 6.64,16.71L5.24,14.29C5.15,14.13 5.19,13.95 5.32,13.84L6.8,12.68C6.77,12.46 6.75,12.23 6.75,12C6.75,11.77 6.77,11.54 6.8,11.32L5.32,10.16C5.19,10.05 5.15,9.86 5.24,9.71L6.64,7.29C6.73,7.13 6.91,7.07 7.07,7.13L8.81,7.84C9.17,7.56 9.56,7.32 10,7.15L10.25,5.29C10.28,5.13 10.43,5 10.6,5H13.4C13.57,5 13.72,5.13 13.75,5.29L14,7.15C14.43,7.32 14.83,7.56 15.19,7.84L16.93,7.13C17.09,7.07 17.27,7.13 17.36,7.29L18.76,9.71C18.85,9.86 18.81,10.05 18.68,10.16L17.2,11.32C17.23,11.54 17.25,11.77 17.25,12M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M12,10C10.89,10 10,10.89 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12C14,10.89 13.1,10 12,10Z</Geometry>
             <Geometry x:Key="YT_Graph_ICON">M4.13 12H4a2 2 0 1 0 1.8 1.11L7.86 10a2.03 2.03 0 0 0 .65-.07l1.55 1.55a2 2 0 1 0 3.72-.37L15.87 8H16a2 2 0 1 0-1.8-1.11L12.14 10a2.03 2.03 0 0 0-.65.07L9.93 8.52a2 2 0 1 0-3.72.37L4.13 12zM0 4c0-1.1.9-2 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V4z</Geometry>
@@ -43,12 +50,18 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="11" Padding="3">
-                                <ContentPresenter/>
-                            </Border>
+                            <Grid>
+                                <Border x:Name="Hover" Background="#22FFFFFF" CornerRadius="5" Opacity="0"/>
+                                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="5" Padding="3">
+                                    <ContentPresenter/>
+                                </Border>
+                            </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                                    <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Hover" Property="Background" Value="#44FFFFFF"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -91,7 +104,7 @@
                 <Setter Property="FontSize" Value="12"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
                 <Setter Property="Margin" Value="0,0,6,0"/>
-                <Setter Property="Foreground" Value="{Binding Foreground_Hex, Converter={StaticResource Hex}}"/>
+                <Setter Property="Foreground" Value="{StaticResource Node_Text}"/>
             </Style>
 
             <Style x:Key="Node_TextBox" TargetType="TextBox" BasedOn="{StaticResource MahApps.Styles.TextBox}">
@@ -159,12 +172,26 @@
             <!-- Wires take the color of the node they come from -->
             <DataTemplate x:Key="Connection_Template" DataType="{x:Type local:Flow_Connection}">
                 <nodify:Connection Source="{Binding Output.Anchor}" Target="{Binding Input.Anchor}"
-                                   Stroke="{Binding Output.Node.Background_Hex, Converter={StaticResource Hex}}" StrokeThickness="2.5"/>
+                                   Stroke="{Binding Output.Node.Background_Hex, Converter={StaticResource Hex}}"
+                                   Fill="{Binding Output.Node.Background_Hex, Converter={StaticResource Hex}}"
+                                   StrokeThickness="2.5" OutlineBrush="#A0000000" OutlineThickness="2"
+                                   Spacing="24" ArrowEnds="End" ArrowShape="Arrowhead" ArrowSize="8,8"/>
             </DataTemplate>
 
             <Style x:Key="Node_Container_Style" TargetType="{x:Type nodify:ItemContainer}" BasedOn="{StaticResource {x:Type nodify:ItemContainer}}">
                 <Setter Property="Location" Value="{Binding Location}"/>
                 <Setter Property="IsSelected" Value="{Binding Is_Selected}"/>
+                <Setter Property="ActualSize" Value="{Binding Size, Mode=OneWayToSource}"/>
+                <Setter Property="SelectedBrush" Value="{StaticResource Accent}"/>
+                <Setter Property="SelectedBorderThickness" Value="2"/>
+                <Setter Property="HighlightBrush" Value="#AA4C9AFF"/>
+            </Style>
+
+            <!-- While dragging a new wire -->
+            <Style TargetType="{x:Type nodify:PendingConnection}">
+                <Setter Property="Stroke" Value="{StaticResource Accent}"/>
+                <Setter Property="StrokeThickness" Value="2"/>
+                <Setter Property="StrokeDashArray" Value="4 3"/>
             </Style>
         </ResourceDictionary>
     </mah:MetroWindow.Resources>
@@ -206,11 +233,19 @@
                 <MenuItem Header="Update When Any Input Updates" IsCheckable="True" Click="Update_Some_Inputs_Click"
                           ToolTip="Off (default): multi-input nodes compute when every input has new data. On: when any input has new data."/>
             </MenuItem>
-            <MenuItem Header="Debug">
-                <MenuItem Header="Collapse all Nodes" Click="Collapse_all_Nodes_Click"/>
-                <MenuItem Header="Uncollapse all Nodes" Click="Uncollapse_all_Nodes_Click"/>
-                <MenuItem Header="Auto Layout" Click="Auto_Layout_Nodes_Click"/>
+            <MenuItem Header="View">
+                <MenuItem Header="Zoom In" Click="Zoom_In_Click"/>
+                <MenuItem Header="Zoom Out" Click="Zoom_Out_Click"/>
+                <MenuItem Header="Zoom 100%" Click="Zoom_Reset_Click"/>
                 <MenuItem Header="Fit to Screen" Click="Fit_To_Screen_Click"/>
+                <Separator/>
+                <MenuItem Header="Minimap" IsCheckable="True" IsChecked="{Binding Show_Minimap}"/>
+            </MenuItem>
+            <MenuItem Header="Arrange">
+                <MenuItem Header="Auto Layout" Click="Auto_Layout_Nodes_Click" ToolTip="Sources on the left, graphs on the right"/>
+                <MenuItem Header="Collapse All Nodes" Click="Collapse_all_Nodes_Click"/>
+                <MenuItem Header="Expand All Nodes" Click="Uncollapse_all_Nodes_Click"/>
+                <Separator/>
                 <MenuItem Header="Delete Selected Nodes" InputGestureText="Del" Click="Delete_Selected_Click"/>
             </MenuItem>
             <MenuItem Header="Colors">
@@ -235,7 +270,7 @@
             </MenuItem>
             <MenuItem Header="Output Log">
                 <MenuItem x:Name="Auto_Scroll" Header="Auto Scroll" IsCheckable="True" IsChecked="True" Click="Auto_Scroll_Click"/>
-                <MenuItem Header="Auto Clear">
+                <MenuItem Header="Keep Last" ToolTip="Older entries drop off the top of the log">
                     <MenuItem x:Name="Auto_Clear_20" Header="20 Logs" IsCheckable="True" IsChecked="False" Click="Auto_Clear_20_Click"/>
                     <MenuItem x:Name="Auto_Clear_40" Header="40 Logs" IsCheckable="True" IsChecked="True" Click="Auto_Clear_40_Click"/>
                     <MenuItem x:Name="Auto_Clear_80" Header="80 Logs" IsCheckable="True" IsChecked="False" Click="Auto_Clear_80_Click"/>
@@ -247,8 +282,9 @@
         </Menu>
 
         <!-- Node list: search, categories, double-click or drag onto the canvas -->
-        <DockPanel Grid.Column="0" Grid.Row="1" Grid.RowSpan="4" IsEnabled="{Binding NodeEditor_Enable}" Margin="2">
-            <TextBox DockPanel.Dock="Top" Text="{Binding Palette.Search_Text, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,4"
+        <DockPanel Grid.Column="0" Grid.Row="1" Grid.RowSpan="4" IsEnabled="{Binding NodeEditor_Enable}" Margin="4,2,2,2">
+            <TextBlock DockPanel.Dock="Top" Text="Nodes" FontSize="15" FontWeight="SemiBold" Margin="2,4,0,4"/>
+            <TextBox DockPanel.Dock="Top" Text="{Binding Palette.Search_Text, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"
                      mah:TextBoxHelper.Watermark="Search nodes" mah:TextBoxHelper.ClearTextButton="True"/>
             <TextBlock DockPanel.Dock="Bottom" Text="Double-click or drag a node onto the canvas." TextWrapping="Wrap" FontSize="11" Opacity="0.7" Margin="2,4"/>
             <ListBox x:Name="Palette_List" ItemsSource="{Binding Palette.View}" KeyDown="Palette_List_KeyDown" BorderThickness="0">
@@ -256,7 +292,10 @@
                     <GroupStyle>
                         <GroupStyle.HeaderTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="2,8,0,2" Opacity="0.85"/>
+                                <DockPanel Margin="2,10,4,3">
+                                    <TextBlock Text="{Binding ItemCount}" DockPanel.Dock="Right" FontSize="11" Opacity="0.55" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
+                                </DockPanel>
                             </DataTemplate>
                         </GroupStyle.HeaderTemplate>
                     </GroupStyle>
@@ -268,9 +307,9 @@
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:Palette_Entry}">
-                        <StackPanel Orientation="Horizontal" Background="Transparent" ToolTip="{Binding Description}"
+                        <StackPanel Orientation="Horizontal" Background="Transparent" ToolTip="{Binding Description}" Margin="0,1"
                                     MouseLeftButtonDown="Palette_Item_MouseDown" MouseMove="Palette_Item_MouseMove">
-                            <Border Width="12" Height="12" CornerRadius="3" Margin="6,0,8,0" Background="{Binding Background_Hex, Converter={StaticResource Hex}}"/>
+                            <Border Width="4" Height="16" CornerRadius="2" Margin="4,0,8,0" Background="{Binding Background_Hex, Converter={StaticResource Hex}}"/>
                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </DataTemplate>
@@ -298,14 +337,9 @@
                 <KeyBinding Key="Delete" Command="{Binding Delete_Selection_Command}"/>
             </nodify:NodifyEditor.InputBindings>
             <nodify:NodifyEditor.ContextMenu>
+                <!-- Filled when it opens: node actions on a node, "Add Node Here" on the canvas -->
                 <ContextMenu>
-                    <MenuItem x:Name="Add_Node_Menu" Header="Add Node Here"/>
-                    <Separator/>
-                    <MenuItem Header="Delete Selected Nodes" Click="Delete_Selected_Click"/>
-                    <MenuItem Header="Fit to Screen" Click="Fit_To_Screen_Click"/>
-                    <Separator/>
-                    <MenuItem Header="Copy Image" Click="RightClick_Copy_NodeNetwork_Image"/>
-                    <MenuItem Header="Save Image" Click="Right_ClickSave_NodeNetwork_Image"/>
+                    <MenuItem Header="..."/>
                 </ContextMenu>
             </nodify:NodifyEditor.ContextMenu>
             <nodify:NodifyEditor.Resources>
@@ -314,23 +348,23 @@
                     <Setter Property="IsConnected" Value="{Binding Is_Connected}"/>
                     <Setter Property="Anchor" Value="{Binding Anchor, Mode=OneWayToSource}"/>
                     <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="Foreground" Value="{Binding Node.Foreground_Hex, Converter={StaticResource Hex}}"/>
-                    <Setter Property="BorderBrush" Value="LimeGreen"/>
+                    <Setter Property="Foreground" Value="{StaticResource Node_Text}"/>
+                    <Setter Property="BorderBrush" Value="{Binding Node.Background_Hex, Converter={StaticResource Hex}}"/>
                 </Style>
                 <Style TargetType="{x:Type nodify:NodeOutput}" BasedOn="{StaticResource {x:Type nodify:NodeOutput}}">
                     <Setter Property="Header" Value="{Binding Name}"/>
                     <Setter Property="IsConnected" Value="{Binding Is_Connected}"/>
                     <Setter Property="Anchor" Value="{Binding Anchor, Mode=OneWayToSource}"/>
                     <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="Foreground" Value="{Binding Node.Foreground_Hex, Converter={StaticResource Hex}}"/>
-                    <Setter Property="BorderBrush" Value="LimeGreen"/>
+                    <Setter Property="Foreground" Value="{StaticResource Node_Text}"/>
+                    <Setter Property="BorderBrush" Value="{Binding Node.Background_Hex, Converter={StaticResource Hex}}"/>
                 </Style>
 
                 <!-- Oscilloscope / remote channel -->
                 <DataTemplate DataType="{x:Type local:Channel_Node}">
                     <nodify:Node Output="{Binding Outputs}"
                                  HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
-                                 ContentBrush="{Binding Background_Hex, Converter={StaticResource Hex}, ConverterParameter=0.45}"
+                                 ContentBrush="{StaticResource Node_Body}"
                                  Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
                         <nodify:Node.Header>
                             <DockPanel MinWidth="130">
@@ -365,7 +399,7 @@
                 <DataTemplate DataType="{x:Type local:Waveform_Math_Node}">
                     <nodify:Node Input="{Binding Inputs}" Output="{Binding Outputs}"
                                  HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
-                                 ContentBrush="{Binding Background_Hex, Converter={StaticResource Hex}, ConverterParameter=0.45}"
+                                 ContentBrush="{StaticResource Node_Body}"
                                  Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
                         <nodify:Node.Header>
                             <DockPanel MinWidth="150" ToolTip="{Binding Status, Converter={StaticResource Status_Text}}">
@@ -389,19 +423,19 @@
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                 <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Settings" Command="{Binding Toggle_Settings_Command}"
                                         Background="{Binding Show_Settings, Converter={StaticResource Highlight}}">
-                                    <Path Data="{StaticResource Config_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                    <Path Data="{StaticResource Config_ICON}" Fill="{StaticResource Node_Text}" Stretch="Uniform"/>
                                 </Button>
                                 <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open YT Graph Window" Command="{Binding Open_YT_Command}"
                                         Background="{Binding YT_Window.Is_Open, Converter={StaticResource Highlight}}">
-                                    <Path Data="{StaticResource YT_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                    <Path Data="{StaticResource YT_Graph_ICON}" Fill="{StaticResource Node_Text}" Stretch="Uniform"/>
                                 </Button>
                                 <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open Histogram Graph Window" Command="{Binding Open_Histogram_Command}"
                                         Background="{Binding Histogram_Window.Is_Open, Converter={StaticResource Highlight}}">
-                                    <Path Data="{StaticResource Histogram_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                    <Path Data="{StaticResource Histogram_Graph_ICON}" Fill="{StaticResource Node_Text}" Stretch="Uniform"/>
                                 </Button>
                                 <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open FFT Graph Window" Command="{Binding Open_FFT_Command}"
                                         Background="{Binding FFT_Window.Is_Open, Converter={StaticResource Highlight}}">
-                                    <Path Data="{StaticResource FFT_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                    <Path Data="{StaticResource FFT_Graph_ICON}" Fill="{StaticResource Node_Text}" Stretch="Uniform"/>
                                 </Button>
                             </StackPanel>
                             <Grid Visibility="{Binding Show_Settings, Converter={StaticResource Bool_Vis}}" Margin="0,6,0,0">
@@ -433,7 +467,7 @@
                 <DataTemplate DataType="{x:Type local:Graph_Node}">
                     <nodify:Node Input="{Binding Inputs}"
                                  HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
-                                 ContentBrush="{Binding Background_Hex, Converter={StaticResource Hex}, ConverterParameter=0.45}"
+                                 ContentBrush="{StaticResource Node_Body}"
                                  Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
                         <nodify:Node.Header>
                             <DockPanel MinWidth="150">
@@ -448,11 +482,11 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Settings" Command="{Binding Toggle_Settings_Command}"
                                         Background="{Binding Show_Settings, Converter={StaticResource Highlight}}">
-                                    <Path Data="{StaticResource Config_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                    <Path Data="{StaticResource Config_ICON}" Fill="{StaticResource Node_Text}" Stretch="Uniform"/>
                                 </Button>
                                 <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open Graph Window" Command="{Binding Open_Graph_Command}"
                                         Background="{Binding Window.Is_Open, Converter={StaticResource Highlight}}">
-                                    <Path Data="{StaticResource YT_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                    <Path Data="{StaticResource YT_Graph_ICON}" Fill="{StaticResource Node_Text}" Stretch="Uniform"/>
                                 </Button>
                                 <TextBlock Text="Open graph" Style="{StaticResource Node_Label}"/>
                             </StackPanel>
@@ -515,6 +549,49 @@
                 </DataTemplate>
             </nodify:NodifyEditor.Resources>
         </nodify:NodifyEditor>
+
+        <!-- Shown while the canvas is empty -->
+        <StackPanel Grid.Column="2" Grid.Row="1" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                    Visibility="{Binding Graph.Nodes.Count, Converter={StaticResource Is_Empty}}">
+            <TextBlock Text="Drag a node from the list, or right-click here" Foreground="#99DCE1E7" FontSize="18" HorizontalAlignment="Center"/>
+            <TextBlock Text="Connect an output to an input to send waveforms through" Foreground="#66DCE1E7" FontSize="13" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <!-- Counts and zoom, bottom-left of the canvas -->
+        <Border Grid.Column="2" Grid.Row="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="8,3"
+                Background="#B0101215" CornerRadius="4" IsHitTestVisible="False">
+            <TextBlock Foreground="#FFB9C0C9" FontSize="11">
+                <TextBlock.Text>
+                    <MultiBinding StringFormat="{}{0} nodes   {1} wires   {2:0}%">
+                        <Binding Path="Graph.Nodes.Count"/>
+                        <Binding Path="Graph.Connections.Count"/>
+                        <Binding Path="ViewportZoom" ElementName="Nodify_Editor" Converter="{StaticResource Percent}"/>
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+        </Border>
+
+        <!-- Minimap: drag to move around, wheel to zoom -->
+        <Border Grid.Column="2" Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Width="220" Height="150"
+                Background="#C0101215" BorderBrush="#FF3A3F47" BorderThickness="1" CornerRadius="4"
+                Visibility="{Binding Show_Minimap, Converter={StaticResource Bool_Vis}}">
+            <nodify:Minimap ItemsSource="{Binding Graph.Nodes}"
+                            ViewportLocation="{Binding ViewportLocation, ElementName=Nodify_Editor, Mode=TwoWay}"
+                            ViewportSize="{Binding ViewportSize, ElementName=Nodify_Editor}"
+                            Zoom="Minimap_Zoom" Margin="4">
+                <nodify:Minimap.ItemContainerStyle>
+                    <Style TargetType="{x:Type nodify:MinimapItem}">
+                        <Setter Property="Location" Value="{Binding Location}"/>
+                    </Style>
+                </nodify:Minimap.ItemContainerStyle>
+                <nodify:Minimap.ItemTemplate>
+                    <DataTemplate>
+                        <Rectangle Width="{Binding Size.Width}" Height="{Binding Size.Height}" RadiusX="6" RadiusY="6"
+                                   Fill="{Binding Background_Hex, Converter={StaticResource Hex}}"/>
+                    </DataTemplate>
+                </nodify:Minimap.ItemTemplate>
+            </nodify:Minimap>
+        </Border>
 
         <GridSplitter Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
         <TabControl Grid.Row="4" Grid.Column="2" Margin="2,2,2,2">
@@ -597,7 +674,7 @@
                                     <Image Source="/NX-StarWave/Assets/Draw_Mode_ICONs/ERASER_ICON.png"/>
                                 </StackPanel>
                             </Button>
-                            <TextBox x:Name="Draw_Mode_InkStroke_Size_Value" Grid.Row="0" Grid.Column="3" Text="2" TextAlignment="Left" VerticalContentAlignment="Center" FontSize="22" Margin="2,2,0,2" Padding="0" MouseWheel="Draw_Mode_InkCanvas_Size_TextBox_MouseWheel"/>
+                            <TextBox x:Name="Draw_Mode_InkStroke_Size_Value" Grid.Row="0" Grid.Column="3" Text="2" TextAlignment="Left" VerticalContentAlignment="Center" FontSize="22" Margin="2,2,0,2" Padding="0" MouseWheel="Draw_Mode_InkCanvas_Size_TextBox_MouseWheel" TextChanged="Draw_Mode_InkStroke_Size_TextChanged"/>
                             <Grid Grid.Row="0" Grid.Column="4" Margin="0,2,0,2">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="*"/>

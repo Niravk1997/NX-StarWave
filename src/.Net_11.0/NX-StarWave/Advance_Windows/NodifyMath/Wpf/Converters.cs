@@ -18,6 +18,8 @@ namespace NodifyMath
             var text = value as string;
             if (string.IsNullOrWhiteSpace(text)) return Brushes.Gray;
             string key = text + "|" + parameter;
+            // Dragging a color picker produces a new color per mouse move; don't let the cache grow without limit.
+            if (Cache.Count > 2048) Cache.Clear();
             return Cache.GetOrAdd(key, _ =>
             {
                 try
@@ -105,6 +107,23 @@ namespace NodifyMath
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
             value is int n && n >= int.Parse(parameter.ToString(), CultureInfo.InvariantCulture) ? Visibility.Visible : Visibility.Collapsed;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
+    /// <summary>Visible when a count is zero (empty-canvas hint).</summary>
+    public sealed class Count_Is_Zero_Converter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+            value is int n && n == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
+    /// <summary>Zoom factor to percent (1.25 to 125).</summary>
+    public sealed class Percent_Converter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is double d ? d * 100 : 0.0;
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }

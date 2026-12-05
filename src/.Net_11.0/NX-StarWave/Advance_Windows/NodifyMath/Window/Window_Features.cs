@@ -1,4 +1,4 @@
-using Create_Custom_Math_Expression_Node;
+﻿using Create_Custom_Math_Expression_Node;
 using MahApps.Metro.Controls;
 using Microsoft.Win32;
 using System;
@@ -193,15 +193,20 @@ namespace NodifyMath
             }
             foreach (var node in Graph.Nodes) Depth(node, new HashSet<Flow_Node>());
 
-            const double Column_Width = 320, Row_Gap = 30;
+            const double Column_Gap = 90, Row_Gap = 30;
+            double x = 0;
             foreach (var column in Graph.Nodes.GroupBy(n => depth[n]).OrderBy(g => g.Key))
             {
-                double y = 0;
+                double y = 0, widest = 0;
                 foreach (var node in column.OrderBy(n => n.Y))
                 {
-                    node.Location = new Point(column.Key * Column_Width, y);
-                    y += (node.Is_Collapsed ? 70 : 190) + Row_Gap;
+                    node.Location = new Point(x, y);
+                    // Real size when the node has been drawn, an estimate otherwise
+                    double height = node.Size.Height > 1 ? node.Size.Height : (node.Is_Collapsed ? 70 : 190);
+                    widest = Math.Max(widest, node.Size.Width > 1 ? node.Size.Width : 230);
+                    y += height + Row_Gap;
                 }
+                x += widest + Column_Gap;
             }
             Dispatcher.BeginInvoke(new Action(() => Fit_To_Screen_Click(this, null)), System.Windows.Threading.DispatcherPriority.Loaded);
         }

@@ -89,7 +89,8 @@ namespace NodifyMath
             }
             finally
             {
-                Waveform_Data_Process?.Start();
+                try { Waveform_Data_Process?.Start(); }
+                catch (ObjectDisposedException) { } // window closed meanwhile
             }
         }
 
@@ -220,25 +221,92 @@ namespace NodifyMath
             }
         }
 
-        //Right-click menu on the canvas: add any node at the mouse position
+        //Right-click menu: on a node, actions for that node; on the canvas, add any node at the mouse position
         private Point Context_Menu_Location;
 
         private void Editor_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             Context_Menu_Location = Nodify_Editor.MouseLocation;
-            Add_Node_Menu.Items.Clear();
+            var menu = Nodify_Editor.ContextMenu;
+            menu.Items.Clear();
+
+            var node = Node_Under(e.OriginalSource as DependencyObject);
+            if (node != null)
+            {
+                Fill_Node_Menu(menu, node);
+                return;
+            }
+
+            var add = new MenuItem { Header = "Add Node Here" };
             foreach (var group in Palette.Entries.GroupBy(x => x.Category).OrderBy(g => g.Key))
             {
                 var category = new MenuItem { Header = Palette_Entry.Category_Display_Name(group.Key) };
                 foreach (var entry in group)
                 {
-                    var item = new MenuItem { Header = entry.Name, ToolTip = entry.Description };
+                    var item = new MenuItem { Header = entry.Name, ToolTip = entry.Description, Icon = Color_Chip(entry.Background_Hex) };
                     item.Click += (s, a) => Add_From_Palette(entry, Context_Menu_Location);
                     category.Items.Add(item);
                 }
-                Add_Node_Menu.Items.Add(category);
+                add.Items.Add(category);
             }
+            menu.Items.Add(add);
+            menu.Items.Add(new Separator());
+            Menu_Item(menu, "Delete Selected Nodes", () => Delete_Selected_Click(this, null), Selected_Nodes.Count > 0, "Del");
+            Menu_Item(menu, "Fit to Screen", () => Fit_To_Screen_Click(this, null));
+            menu.Items.Add(new Separator());
+            Menu_Item(menu, "Copy Image", () => Copy_Editor_Image(false));
+            Menu_Item(menu, "Save Image...", () => Save_Editor_Image(false));
         }
+
+        /// <summary>The node whose visuals contain the element that was clicked, if any.</summary>
+        private static Flow_Node Node_Under(DependencyObject element)
+        {
+            while (element != null)
+            {
+                if (element is FrameworkElement fe && fe.DataContext is Flow_Node n && element is ItemContainer) return n;
+                element = element is Visual || element is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+            }
+            return null;
+        }
+
+        private void Fill_Node_Menu(ContextMenu menu, Flow_Node node)
+        {
+            menu.Items.Add(new MenuItem { Header = node.Title, IsEnabled = false, Icon = Color_Chip(node.Background_Hex), FontWeight = FontWeights.SemiBold });
+            menu.Items.Add(new Separator());
+            Menu_Item(menu, node.Is_Collapsed ? "Expand" : "Collapse", () => node.Is_Collapsed = !node.Is_Collapsed);
+            if (node is Waveform_Node w)
+                Menu_Item(menu, w.Show_Settings ? "Hide Settings" : "Show Settings", () => { node.Is_Collapsed = false; w.Show_Settings = !w.Show_Settings; });
+            if (node is Graph_Node g)
+                Menu_Item(menu, "Open Graph Window", () => g.Open_Graph_Command.Execute(null), !g.Window.Is_Open);
+            if (node is Waveform_Math_Node m)
+            {
+                Menu_Item(menu, "Open YT Graph", () => m.Open_YT_Command.Execute(null), !m.YT_Window.Is_Open);
+                Menu_Item(menu, "Open FFT Graph", () => m.Open_FFT_Command.Execute(null), !m.FFT_Window.Is_Open);
+                Menu_Item(menu, "Open Histogram", () => m.Open_Histogram_Command.Execute(null), !m.Histogram_Window.Is_Open);
+            }
+            menu.Items.Add(new Separator());
+            bool wired = node.Inputs.Concat(node.Outputs).Any(p => p.Is_Connected);
+            Menu_Item(menu, "Disconnect All Wires", () => { foreach (var p in node.Inputs.Concat(node.Outputs).ToList()) Graph.Disconnect_Port(p); }, wired);
+            Menu_Item(menu, "Delete Node", () => Graph.Remove_Node(node), true, "Del");
+        }
+
+        private static MenuItem Menu_Item(ItemsControl parent, string header, Action action, bool enabled = true, string gesture = null)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = enabled, InputGestureText = gesture ?? "" };
+            item.Click += (s, a) => action();
+            parent.Items.Add(item);
+            return item;
+        }
+
+        private static readonly Hex_To_Brush_Converter Chip_Converter = new Hex_To_Brush_Converter();
+
+        private static FrameworkElement Color_Chip(string hex) => new Border
+        {
+            Width = 12,
+            Height = 12,
+            CornerRadius = new CornerRadius(3),
+            Background = (Brush)Chip_Converter.Convert(hex, typeof(Brush), null, System.Globalization.CultureInfo.InvariantCulture),
+        };
 
         //---------------------------------------------------------------- editor commands
 
@@ -284,28 +352,28 @@ namespace NodifyMath
             set { NodeEditor_Enable_ = value; NotifyPropertyChanged(); }
         }
 
-        private Brush NodeEditor_Background_ = Frozen("#FF1E1E1E");
+        private Brush NodeEditor_Background_ = Frozen("#FF1B1D21");
         public Brush NodeEditor_Background
         {
             get => NodeEditor_Background_;
             set { NodeEditor_Background_ = value; NotifyPropertyChanged(); }
         }
 
-        private string NodeEditor_Background_String_ = "#FF1E1E1E";
+        private string NodeEditor_Background_String_ = "#FF1B1D21";
         public string NodeEditor_Background_String
         {
             get => NodeEditor_Background_String_;
             set { NodeEditor_Background_String_ = value; NodeEditor_Background = Frozen(value); Update_Editor_Background(); NotifyPropertyChanged(); }
         }
 
-        private Brush NodeEditor_Grid_ = Frozen("#FF333337");
+        private Brush NodeEditor_Grid_ = Frozen("#FF4A505A");
         public Brush NodeEditor_Grid
         {
             get => NodeEditor_Grid_;
             set { NodeEditor_Grid_ = value; NotifyPropertyChanged(); }
         }
 
-        private string NodeEditor_Grid_String_ = "#FF333337";
+        private string NodeEditor_Grid_String_ = "#FF4A505A";
         public string NodeEditor_Grid_String
         {
             get => NodeEditor_Grid_String_;
@@ -340,13 +408,9 @@ namespace NodifyMath
             }
         }
 
+        /// <summary>The canvas is dark in both application themes (nodes are designed for it).</summary>
         private void Set_Initial_NodeEditor_Theme()
         {
-            if (ControlzEx.Theming.ThemeManager.Current.DetectTheme()?.BaseColorScheme == "Light")
-            {
-                NodeEditor_Background_String = "#FF2A2A2E";
-                NodeEditor_Grid_String = "#FF3A3A40";
-            }
         }
 
         public event PropertyChangedEventHandler PropertyChanged;

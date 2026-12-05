@@ -31,6 +31,14 @@ namespace NodifyMath
 
         partial void On_Position_Changed() => Raise(nameof(Location));
 
+        private Size Size_;
+        /// <summary>On-screen size, reported by the Nodify container (minimap, auto layout).</summary>
+        public Size Size
+        {
+            get => Size_;
+            set => Set(ref Size_, value);
+        }
+
         private bool Is_Selected_;
         public bool Is_Selected
         {

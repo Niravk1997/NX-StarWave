@@ -177,6 +177,26 @@ NodifyMath > YT Graphs > **Scope Display (4 inputs)**. Wire up to four waveforms
 Code: `Advance_Windows/Scope_Display` (`Core` is WPF-free and tested in `NX-StarWave.Tests`; the node is
 `Graph_Kind.Scope_Display` and is tested in `NodifyMath.Tests`).
 
+## NodifyMath polish (look and bug fixes)
+
+Look:
+- Nodes have a colored header and a dark body with light text, so labels stay readable whatever the node color.
+- Connectors are ringed in their node's color. Wires take the source node's color, with a dark outline and an arrow
+  at the input. A dashed accent line shows a wire being dragged, and selected nodes get an accent border.
+- Dot grid canvas (dot every 20, faint line every 100). Minimap at the bottom right (View > Minimap; drag it to
+  move around, wheel to zoom), node/wire count and zoom at the bottom left, and a hint on an empty canvas.
+- View menu (zoom in/out, 100%, fit) and Arrange menu (was Debug). The node list has category headers with counts.
+- Right-click a node for node actions: expand/collapse, settings, open graphs, disconnect all, delete.
+- The output log is readable on the dark theme and keeps the newest entries (Output Log > Keep Last).
+
+Bugs fixed:
+- Save / Copy Image ran Measure/Arrange on the editor at (0, 0) and nudged a grid row to undo it, ignored display
+  scaling, and always wrote PNG data even into .jpg / .bmp files. Draw-mode Copy could crash on a busy clipboard.
+- Remote channels: an unreachable server logged an error for every channel about 100 times a second. It is now
+  logged once and retried every second. An exception after the window closed could escape the async poller.
+- Draw mode: typed pen sizes were ignored; a custom highlighter color was opaque instead of see-through.
+- Auto Layout used guessed node sizes; it now uses the real ones.
+
 ## Suggested next steps
 
 1. Move `Peaks_Finder`, FFT computation and averaging into shared classes (three identical 1,123-line `Peaks_Finder.cs` copies remain).
