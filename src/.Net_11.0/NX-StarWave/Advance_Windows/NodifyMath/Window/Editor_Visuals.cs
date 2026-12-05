@@ -1,5 +1,6 @@
 using MahApps.Metro.Controls;
 using Nodify;
+using Nodify.Events;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -40,24 +41,58 @@ namespace NodifyMath
     public partial class NodifyMath_Window : MetroWindow
     {
         /// <summary>
-        /// Canvas background: the chosen background color with grid lines in the grid color. The tile follows the
-        /// editor's pan and zoom (ViewportTransform), so the grid moves with the nodes.
+        /// Canvas background: the chosen background color with a dot every 20 units and a faint line every 100,
+        /// both in the grid color. The tile follows the editor's pan and zoom (ViewportTransform), so the grid
+        /// moves with the nodes.
         /// </summary>
         private void Update_Editor_Background()
         {
             if (Nodify_Editor == null) return;
-            const double Cell = 30;
+            const double Major = 100, Minor = 20, Dot = 1.6;
             var group = new DrawingGroup();
-            group.Children.Add(new GeometryDrawing(NodeEditor_Background, null, new RectangleGeometry(new Rect(0, 0, Cell, Cell))));
-            group.Children.Add(new GeometryDrawing(NodeEditor_Grid, null, Geometry.Parse($"M0,0 L0,{Cell} 1,{Cell} 1,1 {Cell},1 {Cell},0 Z")));
+            group.Children.Add(new GeometryDrawing(NodeEditor_Background, null, new RectangleGeometry(new Rect(0, 0, Major, Major))));
+
+            var lines = new DrawingGroup { Opacity = 0.45 };
+            lines.Children.Add(new GeometryDrawing(NodeEditor_Grid, null, Geometry.Parse($"M0,0 L0,{Major} 1,{Major} 1,1 {Major},1 {Major},0 Z")));
+            group.Children.Add(lines);
+
+            var dots = new GeometryGroup();
+            for (double y = 0; y < Major; y += Minor)
+                for (double x = 0; x < Major; x += Minor)
+                    dots.Children.Add(new EllipseGeometry(new Point(x + 0.5, y + 0.5), Dot / 2, Dot / 2));
+            group.Children.Add(new GeometryDrawing(NodeEditor_Grid, null, dots));
+            group.Freeze();
+
             var brush = new DrawingBrush(group)
             {
                 TileMode = TileMode.Tile,
                 ViewportUnits = BrushMappingMode.Absolute,
-                Viewport = new Rect(0, 0, Cell, Cell),
+                Viewport = new Rect(0, 0, Major, Major),
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = new Rect(0, 0, Major, Major),
             };
             BindingOperations.SetBinding(brush, Brush.TransformProperty, new Binding(nameof(NodifyEditor.ViewportTransform)) { Source = Nodify_Editor });
             Nodify_Editor.Background = brush;
+        }
+
+        //---------------------------------------------------------------- view menu and minimap
+
+        private bool Show_Minimap_ = true;
+        public bool Show_Minimap
+        {
+            get => Show_Minimap_;
+            set { Show_Minimap_ = value; NotifyPropertyChanged(); }
+        }
+
+        private void Zoom_In_Click(object sender, RoutedEventArgs e) => Nodify_Editor.ZoomIn();
+        private void Zoom_Out_Click(object sender, RoutedEventArgs e) => Nodify_Editor.ZoomOut();
+        private void Zoom_Reset_Click(object sender, RoutedEventArgs e) => Nodify_Editor.ViewportZoom = 1;
+
+        /// <summary>Mouse wheel over the minimap zooms the editor around that point.</summary>
+        private void Minimap_Zoom(object sender, ZoomEventArgs e)
+        {
+            Nodify_Editor.ZoomAtPosition(e.Zoom, e.Location);
+            e.Handled = true;
         }
     }
 }

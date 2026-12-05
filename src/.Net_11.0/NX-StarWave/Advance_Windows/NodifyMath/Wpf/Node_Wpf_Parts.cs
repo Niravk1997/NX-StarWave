@@ -23,13 +23,25 @@ namespace NodifyMath
     public abstract partial class Flow_Node
     {
         /// <summary>Position on the Nodify canvas (backed by X / Y so layouts and tests stay WPF-free).</summary>
+        /// <remarks>
+        /// Rounded to whole units: a node dropped at a fractional position (drag from the list, right-click "Add
+        /// Node Here", double-click) drew its 1-pixel border between two pixels, and WPF could blend an edge away.
+        /// </remarks>
         public Point Location
         {
             get => new Point(X, Y);
-            set { X = value.X; Y = value.Y; }
+            set { X = Math.Round(value.X); Y = Math.Round(value.Y); }
         }
 
         partial void On_Position_Changed() => Raise(nameof(Location));
+
+        private Size Size_;
+        /// <summary>On-screen size, reported by the Nodify container (minimap, auto layout).</summary>
+        public Size Size
+        {
+            get => Size_;
+            set => Set(ref Size_, value);
+        }
 
         private bool Is_Selected_;
         public bool Is_Selected

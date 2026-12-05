@@ -171,8 +171,9 @@ namespace NodifyMath
                 }
                 else if (Draw_Mode_Tool_Selection == 1)
                 {
-                    Draw_Canvas.DefaultDrawingAttributes.Color = (Color)ColorConverter.ConvertFromString(Colour);
+                    // Same see-through ink as the predefined highlighter colors
                     Draw_Mode_Highlighter_Color = Colour;
+                    Draw_Mode_Tool_Tip_Color_Set(Colour);
                 }
             }
         }
@@ -368,6 +369,15 @@ namespace NodifyMath
             }
         }
 
+        /// <summary>Typing a size (1 to 100) applies it; anything else is ignored until it is valid.</summary>
+        private void Draw_Mode_InkStroke_Size_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (Draw_Mode_Tool_Selection > 1 || Draw_Mode_InkStroke_Size_Value == null) return;
+            if (double.TryParse(Draw_Mode_InkStroke_Size_Value.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out double size)
+                && size >= 1 && size <= 100)
+                Draw_Mode_Set_InkStroke_Size(size);
+        }
+
         private void Draw_Mode_InkCanvas_Size_TextBox_MouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (e.Delta > 0)
@@ -396,137 +406,8 @@ namespace NodifyMath
             }
         }
 
-        private System.Drawing.Bitmap MergedBitmaps(System.Drawing.Bitmap bmp1, System.Drawing.Bitmap bmp2)
-        {
-            System.Drawing.Bitmap result = new System.Drawing.Bitmap(bmp2.Width, bmp2.Height);
-            using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(result))
-            {
-                g.DrawImage(bmp2, System.Drawing.Point.Empty);
-                g.DrawImage(bmp1, System.Drawing.Point.Empty);
-            }
-            return result;
-        }
+        private void Draw_Mode_Save_Canvas_Image() => Save_Editor_Image(true);
 
-        private void Draw_Mode_Save_Canvas_Image()
-        {
-            Size Draw_Canvas_size = new Size(Draw_Canvas.ActualWidth, Draw_Canvas.ActualHeight);
-            Draw_Canvas.Measure(Draw_Canvas_size);
-            Draw_Canvas.Arrange(new Rect(Draw_Canvas_size));
-
-            RenderTargetBitmap Canvas = new RenderTargetBitmap((int)Draw_Canvas_size.Width, (int)Draw_Canvas_size.Height, 96d, 96d, PixelFormats.Default);
-            Canvas.Render(Draw_Canvas);
-
-            MemoryStream Canvas_stream = new MemoryStream();
-            PngBitmapEncoder Canvas_encoder = new PngBitmapEncoder();
-            Canvas_encoder.Frames.Add(BitmapFrame.Create(Canvas));
-            Canvas_encoder.Save(Canvas_stream);
-
-            Size Editor_Canvas_Size = new Size(Nodify_Editor.ActualWidth, Nodify_Editor.ActualHeight);
-            Nodify_Editor.Measure(Editor_Canvas_Size);
-            Nodify_Editor.Arrange(new Rect(Editor_Canvas_Size));
-
-            RenderTargetBitmap Editor_RenderBitmap = new RenderTargetBitmap((int)Editor_Canvas_Size.Width, (int)Editor_Canvas_Size.Height, 96d, 96d, PixelFormats.Default);
-            Editor_RenderBitmap.Render(Nodify_Editor);
-
-            MemoryStream NodeNetwork_stream = new MemoryStream();
-            PngBitmapEncoder NodeNetwork_encoder = new PngBitmapEncoder();
-            NodeNetwork_encoder.Frames.Add(BitmapFrame.Create(Editor_RenderBitmap));
-            NodeNetwork_encoder.Save(NodeNetwork_stream);
-
-            System.Drawing.Bitmap Canvas_Bitmap = new System.Drawing.Bitmap(Canvas_stream);
-            System.Drawing.Bitmap NodeNetwork_Bitmap = new System.Drawing.Bitmap(NodeNetwork_stream);
-            System.Drawing.Bitmap Screen_Shot = MergedBitmaps(Canvas_Bitmap, NodeNetwork_Bitmap);
-
-            GridLength GridSplitter_Panel_Height = GridSplitter_Panel.Height;
-            GridSplitter_Panel.Height = new GridLength(1);
-            GridSplitter_Panel.Height = GridSplitter_Panel_Height;
-
-            try
-            {
-                var Save_Image_Window = new SaveFileDialog
-                {
-                    FileName = "Draw_Canvas" + "_" + DateTime.Now.ToString("yyyy-MM-dd h-mm-ss tt") + ".png",
-                    Filter = "PNG Files (*.png)|*.png;*.png" +
-                      "|JPG Files (*.jpg, *.jpeg)|*.jpg;*.jpeg" +
-                      "|BMP Files (*.bmp)|*.bmp;*.bmp" +
-                      "|All files (*.*)|*.*"
-                };
-
-                if (Save_Image_Window.ShowDialog() is true)
-                {
-                    Screen_Shot.Save(Save_Image_Window.FileName);
-                }
-            }
-            catch (Exception Ex)
-            {
-                Insert_Log("Could not save NodeNetwork Image.", 1);
-                Insert_Log(Ex.Message, 1);
-            }
-
-
-            Canvas.Freeze();
-            Canvas_stream.Dispose();
-            Canvas_Bitmap.Dispose();
-            Editor_RenderBitmap.Freeze();
-            NodeNetwork_Bitmap.Dispose();
-            NodeNetwork_stream.Dispose();
-            Screen_Shot.Dispose();
-        }
-
-        private void Draw_Mode_Copy_Canvas_Image()
-        {
-            Size Draw_Canvas_size = new Size(Draw_Canvas.ActualWidth, Draw_Canvas.ActualHeight);
-            Draw_Canvas.Measure(Draw_Canvas_size);
-            Draw_Canvas.Arrange(new Rect(Draw_Canvas_size));
-
-            RenderTargetBitmap Canvas = new RenderTargetBitmap((int)Draw_Canvas_size.Width, (int)Draw_Canvas_size.Height, 96d, 96d, PixelFormats.Default);
-            Canvas.Render(Draw_Canvas);
-
-            MemoryStream stream = new MemoryStream();
-            PngBitmapEncoder encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(Canvas));
-            encoder.Save(stream);
-
-            Size Editor_Canvas_Size = new Size(Nodify_Editor.ActualWidth, Nodify_Editor.ActualHeight);
-            Nodify_Editor.Measure(Editor_Canvas_Size);
-            Nodify_Editor.Arrange(new Rect(Editor_Canvas_Size));
-
-            RenderTargetBitmap Editor_RenderBitmap = new RenderTargetBitmap((int)Editor_Canvas_Size.Width, (int)Editor_Canvas_Size.Height, 96d, 96d, PixelFormats.Default);
-            Editor_RenderBitmap.Render(Nodify_Editor);
-
-            MemoryStream NodeNetwork_stream = new MemoryStream();
-            PngBitmapEncoder NodeNetwork_encoder = new PngBitmapEncoder();
-            NodeNetwork_encoder.Frames.Add(BitmapFrame.Create(Editor_RenderBitmap));
-            NodeNetwork_encoder.Save(NodeNetwork_stream);
-
-            System.Drawing.Bitmap Canvas_Bitmap = new System.Drawing.Bitmap(stream);
-            System.Drawing.Bitmap NodeNetwork_Bitmap = new System.Drawing.Bitmap(NodeNetwork_stream);
-            System.Drawing.Bitmap Screen_Shot = MergedBitmaps(Canvas_Bitmap, NodeNetwork_Bitmap);
-
-            GridLength GridSplitter_Panel_Height = GridSplitter_Panel.Height;
-            GridSplitter_Panel.Height = new GridLength(1);
-            GridSplitter_Panel.Height = GridSplitter_Panel_Height;
-
-            MemoryStream Image_Memory = new MemoryStream();
-            Screen_Shot.Save(Image_Memory, System.Drawing.Imaging.ImageFormat.Png);
-
-            BitmapImage Screen_Shot_Bitmap = new BitmapImage();
-            Screen_Shot_Bitmap.BeginInit();
-            Screen_Shot_Bitmap.StreamSource = new MemoryStream(Image_Memory.ToArray());
-            Screen_Shot_Bitmap.EndInit();
-
-            Clipboard.SetImage(Screen_Shot_Bitmap);
-
-            Canvas.Freeze();
-            stream.Dispose();
-            Canvas_Bitmap.Dispose();
-            Editor_RenderBitmap.Freeze();
-            NodeNetwork_Bitmap.Dispose();
-            NodeNetwork_stream.Dispose();
-            Screen_Shot.Dispose();
-            Image_Memory.Dispose();
-            Screen_Shot_Bitmap.Freeze();
-        }
-
+        private void Draw_Mode_Copy_Canvas_Image() => Copy_Editor_Image(true);
     }
 }
