@@ -104,8 +104,57 @@ Fixes found while building it, which also apply to NodeMath:
 - The Create Custom Math Expression and Remote Channels Setup windows now talk to their host window through
   small interfaces (`ICustom_Math_Expression_Node_Host`, `IRemote_Channels_Host`), so both windows can use them.
 
+## Automatic measurements (frequency/period fixes, WaveRunner-style set)
+
+Tested against `Sine_100MHz_All_CH.sqlite` (520 records x 4 channels, 100 MHz sine, 500 points at 2 GS/s).
+
+| Frequency per record | Old mean | Old range | New mean | New range | New sdev |
+|---|---|---|---|---|---|
+| CH1 | 99.80 MHz | 99.58 - 100.02 | 100.0003 MHz | 99.86 - 100.28 | 0.017% |
+| CH2 | 99.86 MHz | 99.58 - 104.37 | 100.0017 MHz | 99.89 - 100.21 | 0.021% |
+| CH3 | 100.18 MHz | 99.58 - 117.41 | 100.0021 MHz | 99.91 - 100.09 | 0.023% |
+| CH4 | 99.94 MHz | 99.58 - 131.93 | 100.0004 MHz | 99.84 - 100.11 | 0.021% |
+
+What was wrong:
+- **Reloaded records were 0.2% slow.** Records are stored as Start/Stop/N with Stop = Start + N x dt (the Tektronix
+  parser sets Total_Time = NR_PT x XINCR), but the player, reference slots, demo mode and remote channels rebuilt the
+  time axis with `Linspace(Start, Stop, N)`, which spaces points (Stop - Start)/(N - 1) apart. Every reloaded record was
+  stretched by N/(N - 1): 99.80 MHz instead of 100.00 MHz at 500 points. New `Helpful_Functions.Sample_Times` is used instead.
+- **No hysteresis.** The threshold had no band, so noise on an edge crossed it several times: CH4 read up to 131.9 MHz.
+- **Fake first edge.** A record that started above the threshold counted sample 0 as a rising edge. With only two
+  edges that sample was used in the result.
+- **Crossing times snapped to samples.** Crossings used the first sample past the threshold, so each edge was up to
+  one sample interval (0.5 ns = 5% of the period here) late.
+- **Mid level from Max/Min.** One noise spike moved the threshold.
+- Small: `Value_SI_Prefix` compared with `== double.NaN`, which is never true.
+
+New engine (`Auto_Measurements/Engine`, WPF-free):
+- Top/Base from a histogram (flat levels of pulses and square waves) with fallback to Max/Min for sines and triangles.
+  Reference levels are 10/50/90% (or 20/50/80%) of Top - Base.
+- Edges at the mid level with a hysteresis band (default 10% of amplitude), crossing times linearly interpolated.
+- Record period = least-squares slope through all rising and falling edge times. Per-cycle values feed the statistics.
+- Measurements: Frequency, Period, Width +/-, Duty +/-, Rise 10-90, Fall 90-10, Rise 20-80, Fall 80-20, Slew rate +/-,
+  Delay, Cycles, Rising/Falling edges, Pk-Pk, Amplitude, Top, Base, Max, Min, Mean, Cyclic mean, Median, RMS,
+  Cyclic RMS, Std dev, Cyclic std dev, Overshoot +/-, Area, Cyclic area, Points.
+- The old `Period(...)`/`Frequency(...)` calls now use the engine, so the Information tab and every YT window are fixed too.
+
+Statistics table (also the gated measurements table):
+- Right-click > **Measurements** picks any of the above (Default set / All). New tables remember the last selection.
+- Right-click > **Measurement Settings**: reference levels, hysteresis, Top/Base method. Changing them resets statistics.
+- Count/Mean/Min/Max/Stdev include every cycle for timing measurements (like the scope's "num"; switchable to one
+  value per record in Measurement Settings), every record otherwise.
+  Value is the current record. Plot and Save still keep one value per record.
+- Invalid results (e.g. no edges) show `---` and are left out of the statistics; before, they were added as 0.
+
+Note on the recording: CH1 record 139 (0-based) has one cycle about one sample (0.47 ns) short on both its rising and
+falling edges, while every other cycle in it is 10.00 +/- 0.03 ns. That is in the data, probably a dropped sample, so that
+record reads 0.28% high. It is the worst CH1 result in the table.
+
+Tests: `dotnet run -c Release -- --sqlite <file>` in `src/.Net_11.0/NX-StarWave.Tests` adds the recording comparison.
+
 ## Suggested next steps
 
 1. Move `Peaks_Finder`, FFT computation and averaging into shared classes (three identical 1,123-line `Peaks_Finder.cs` copies remain).
 2. Replace the polling timers with `BlockingCollection.GetConsumingEnumerable()` consumer threads.
 3. Give display windows a "latest frame only" mailbox instead of unbounded queues.
+4. Two-channel measurements (skew, phase, delay between channels) on top of the measurement engine.

@@ -10,7 +10,7 @@ namespace Statistics_Table
             try
             {
                 Close_Graph_Panel();
-                Reset_Measurements(100);
+                Reset_All();
                 this.Close();
             }
             catch (Exception)

@@ -21,14 +21,14 @@ namespace Compare_YT
             {
                 string Reference_Data = Clipboard.GetText();
                 Reference_Waveform Reference_Waveform_Data = JsonConvert.DeserializeObject<Reference_Waveform>(Reference_Data);
-                double[] X_Values = Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points);
+                double[] X_Values = Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points);
 
                 Checked_ListBox_Plottable Waveform = new Checked_ListBox_Plottable(Reference_Waveform_Data.Channel_Info, true,
                     Graph.Plot.AddSignalXY(X_Values, Reference_Waveform_Data.Waveform_Y_Data,
                     color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color),
                     Reference_Waveform_Data.Channel_Info), Reference_Waveform_Data.Total_Time,
                     Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points,
-                    Reference_Waveform_Data.Waveform_Color, Functions.Linspace(Reference_Waveform_Data.Start_Time,
+                    Reference_Waveform_Data.Waveform_Color, Functions.Sample_Times(Reference_Waveform_Data.Start_Time,
                     Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points),
                     Reference_Waveform_Data.Waveform_Y_Data);
 
@@ -86,14 +86,14 @@ namespace Compare_YT
             using (TextReader Reference_Data = new StreamReader(File_Path))
             {
                 Reference_Waveform Reference_Waveform_Data = JsonConvert.DeserializeObject<Reference_Waveform>(Reference_Data.ReadToEnd());
-                double[] X_Values = Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points);
+                double[] X_Values = Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points);
 
                 Checked_ListBox_Plottable Waveform = new Checked_ListBox_Plottable(Reference_Waveform_Data.Channel_Info, true,
                     Graph.Plot.AddSignalXY(X_Values, Reference_Waveform_Data.Waveform_Y_Data,
                     color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color),
                     Reference_Waveform_Data.Channel_Info), Reference_Waveform_Data.Total_Time,
                     Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points,
-                    Reference_Waveform_Data.Waveform_Color, Functions.Linspace(Reference_Waveform_Data.Start_Time,
+                    Reference_Waveform_Data.Waveform_Color, Functions.Sample_Times(Reference_Waveform_Data.Start_Time,
                     Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points),
                     Reference_Waveform_Data.Waveform_Y_Data);
 

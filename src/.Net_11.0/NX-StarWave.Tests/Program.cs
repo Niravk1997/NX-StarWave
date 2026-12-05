@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Numerics;
 using NX_StarWave.Signal_Processing;
 using Oscilloscope_Waveform_Data_Process;
@@ -289,6 +289,12 @@ foreach (int n in new[] { 1000, 1001, 4096, 130000, 7919 })
         var sw = System.Diagnostics.Stopwatch.StartNew(); Sinc_Resampler.Resample(y, L, o);
         Check($"130k points x{L} sinc in reasonable time", sw.ElapsedMilliseconds < 2000, $"{sw.ElapsedMilliseconds} ms (old O(N^2) version: ~1.7e11 sinc evaluations)");
     }
+}
+
+// ---------- automatic measurements ----------
+{
+    int at = Array.IndexOf(args, "--sqlite");
+    Measurement_Tests.Run((n, ok, d) => Check(n, ok, d), at >= 0 && at + 1 < args.Length ? args[at + 1] : null);
 }
 
 Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} check(s) failed.");

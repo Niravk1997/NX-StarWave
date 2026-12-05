@@ -10,9 +10,12 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\NX-StarWave\Signal_Processing\*.cs" Link="Linked\%(Filename)%(Extension)" />
     <Compile Include="..\NX-StarWave\Oscilloscope_Waveform_Data_Process\*.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Auto_Measurements\Engine\*.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Misc\Helpful_Functions.cs" Link="Linked\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -75,23 +75,23 @@ namespace Anytime_Waveform
                 {
                     case 0:
                         Graph.Plot.Remove(plottable: Reference_Waveform_0);
-                        Reference_Waveform_0 = Graph.Plot.AddSignalXY(Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
+                        Reference_Waveform_0 = Graph.Plot.AddSignalXY(Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
                         break;
                     case 1:
                         Graph.Plot.Remove(plottable: Reference_Waveform_1);
-                        Reference_Waveform_1 = Graph.Plot.AddSignalXY(Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
+                        Reference_Waveform_1 = Graph.Plot.AddSignalXY(Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
                         break;
                     case 2:
                         Graph.Plot.Remove(plottable: Reference_Waveform_2);
-                        Reference_Waveform_2 = Graph.Plot.AddSignalXY(Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
+                        Reference_Waveform_2 = Graph.Plot.AddSignalXY(Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
                         break;
                     case 3:
                         Graph.Plot.Remove(plottable: Reference_Waveform_3);
-                        Reference_Waveform_3 = Graph.Plot.AddSignalXY(Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
+                        Reference_Waveform_3 = Graph.Plot.AddSignalXY(Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
                         break;
                     case 4:
                         Graph.Plot.Remove(plottable: Reference_Waveform_4);
-                        Reference_Waveform_4 = Graph.Plot.AddSignalXY(Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
+                        Reference_Waveform_4 = Graph.Plot.AddSignalXY(Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points), Reference_Waveform_Data.Waveform_Y_Data, color: System.Drawing.ColorTranslator.FromHtml(Reference_Waveform_Data.Waveform_Color), label: Reference_Waveform_Data.Channel_Info);
                         break;
                     default:
                         break;

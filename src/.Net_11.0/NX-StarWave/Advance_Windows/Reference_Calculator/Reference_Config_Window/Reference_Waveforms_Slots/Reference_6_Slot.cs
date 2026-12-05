@@ -52,7 +52,7 @@ namespace Reference_Calculator
 
         private void Set_Reference_6_Waveform_Data(Reference_Waveform Reference_Waveform_Data)
         {
-            Reference_6_X_Values = Functions.Linspace(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points);
+            Reference_6_X_Values = Functions.Sample_Times(Reference_Waveform_Data.Start_Time, Reference_Waveform_Data.Stop_Time, Reference_Waveform_Data.Data_Points);
             Reference_6_Y_Values = Reference_Waveform_Data.Waveform_Y_Data;
             Reference_6_Data_Points = Reference_Waveform_Data.Data_Points;
             Reference_6_Total_Time = Reference_Waveform_Data.Total_Time;

@@ -191,7 +191,7 @@ namespace NodeNetwork_Math
         private void RChannels_Waveform_Data_Process(int RChannel, string Data)
         {
             Wavefrom_Web_Server_Model_Class Web_Server_Data = JsonConvert.DeserializeObject<Wavefrom_Web_Server_Model_Class>(Data);
-            Remote_Channel_Waveform_Model_Class Waveform_Data = new Remote_Channel_Waveform_Model_Class(RChannel, Web_Server_Data.Total_Time, Web_Server_Data.Start_Time, Web_Server_Data.Stop_Time, Web_Server_Data.Data_Points, Web_Server_Data.Channel_Info, Functions.Linspace(Web_Server_Data.Start_Time, Web_Server_Data.Stop_Time, Web_Server_Data.Data_Points), Web_Server_Data.Waveform_Y_Data);
+            Remote_Channel_Waveform_Model_Class Waveform_Data = new Remote_Channel_Waveform_Model_Class(RChannel, Web_Server_Data.Total_Time, Web_Server_Data.Start_Time, Web_Server_Data.Stop_Time, Web_Server_Data.Data_Points, Web_Server_Data.Channel_Info, Functions.Sample_Times(Web_Server_Data.Start_Time, Web_Server_Data.Stop_Time, Web_Server_Data.Data_Points), Web_Server_Data.Waveform_Y_Data);
             Remote_Channels_Data_Queue.Add(Waveform_Data);
         }
     }
