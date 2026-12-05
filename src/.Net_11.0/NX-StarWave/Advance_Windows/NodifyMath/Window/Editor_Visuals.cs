@@ -14,12 +14,26 @@ namespace NodifyMath
         public DataTemplate Shift { get; set; }
         public DataTemplate Expression { get; set; }
 
+        /// <summary>
+        /// Nodes without extra settings (Add, Subtract, ...) get an empty template. Returning null made WPF fall back to
+        /// the node's own implicit DataTemplate, so the settings panel contained the whole node again, whose settings
+        /// panel contained the node again... until the stack overflowed and the application closed.
+        /// </summary>
+        private static readonly DataTemplate Empty = Create_Empty();
+
+        private static DataTemplate Create_Empty()
+        {
+            var t = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(System.Windows.Controls.Border)) };
+            t.Seal();
+            return t;
+        }
+
         public override DataTemplate SelectTemplate(object item, DependencyObject container) => item switch
         {
             Value_Math_Node _ => Value_Math,
             Waveform_Shift_Node _ => Shift,
             Custom_Expression_Node _ => Expression,
-            _ => null,
+            _ => Empty,
         };
     }
 
