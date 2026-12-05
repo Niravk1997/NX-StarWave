@@ -30,7 +30,7 @@
             <local:Percent_Converter x:Key="Percent"/>
 
             <!-- Node look: colored header, dark neutral body, light text -->
-            <SolidColorBrush x:Key="Node_Body" Color="#F2202329"/>
+            <SolidColorBrush x:Key="Node_Body" Color="#FF202329"/>
             <SolidColorBrush x:Key="Node_Text" Color="#FFDCE1E7"/>
             <SolidColorBrush x:Key="Accent" Color="#FF4C9AFF"/>
 
@@ -182,6 +182,9 @@
                 <Setter Property="Location" Value="{Binding Location}"/>
                 <Setter Property="IsSelected" Value="{Binding Is_Selected}"/>
                 <Setter Property="ActualSize" Value="{Binding Size, Mode=OneWayToSource}"/>
+                <!-- Keep node borders on whole pixels so no edge is blended away -->
+                <Setter Property="UseLayoutRounding" Value="True"/>
+                <Setter Property="SnapsToDevicePixels" Value="True"/>
                 <Setter Property="SelectedBrush" Value="{StaticResource Accent}"/>
                 <Setter Property="SelectedBorderThickness" Value="2"/>
                 <Setter Property="HighlightBrush" Value="#AA4C9AFF"/>
@@ -364,7 +367,7 @@
                 <DataTemplate DataType="{x:Type local:Channel_Node}">
                     <nodify:Node Output="{Binding Outputs}"
                                  HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
-                                 ContentBrush="{StaticResource Node_Body}"
+                                 ContentBrush="{StaticResource Node_Body}" BorderBrush="#FF464C56" BorderThickness="1.5"
                                  Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
                         <nodify:Node.Header>
                             <DockPanel MinWidth="130">
@@ -399,7 +402,7 @@
                 <DataTemplate DataType="{x:Type local:Waveform_Math_Node}">
                     <nodify:Node Input="{Binding Inputs}" Output="{Binding Outputs}"
                                  HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
-                                 ContentBrush="{StaticResource Node_Body}"
+                                 ContentBrush="{StaticResource Node_Body}" BorderBrush="#FF464C56" BorderThickness="1.5"
                                  Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
                         <nodify:Node.Header>
                             <DockPanel MinWidth="150" ToolTip="{Binding Status, Converter={StaticResource Status_Text}}">
@@ -467,7 +470,7 @@
                 <DataTemplate DataType="{x:Type local:Graph_Node}">
                     <nodify:Node Input="{Binding Inputs}"
                                  HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
-                                 ContentBrush="{StaticResource Node_Body}"
+                                 ContentBrush="{StaticResource Node_Body}" BorderBrush="#FF464C56" BorderThickness="1.5"
                                  Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
                         <nodify:Node.Header>
                             <DockPanel MinWidth="150">
