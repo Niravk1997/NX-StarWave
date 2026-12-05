@@ -80,6 +80,16 @@ namespace Scope_Display
 
         public void Touch() => Version++;
 
+        /// <summary>Drops every waveform (pending and shown) when the window closes.</summary>
+        public void Release()
+        {
+            lock (Pending)
+            {
+                for (int i = 0; i < Inputs; i++) { Pending[i] = null; Latest[i] = null; }
+                Pending_Count = 0;
+            }
+        }
+
         /// <summary>Time span covered by all waveforms (for auto timebase); NaN if there is no data.</summary>
         public (double Start, double Stop) Record_Span(bool[] which = null)
         {

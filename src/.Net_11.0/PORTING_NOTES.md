@@ -170,7 +170,8 @@ NodifyMath > YT Graphs > **Scope Display (4 inputs)**. Wire up to four waveforms
 - **Measurements:** P1-P8 with value / mean / min / max / sdev / num / status, from the same engine as the statistics
   table. Click a header to pick the measurement and source. Clear Sweeps resets the statistics.
 - **Stop / Run** freezes the display. File: save / load layouts (`.scopelayout`), reset, save a PNG of the window.
-  The last layout is restored next time (`%LOCALAPPDATA%\NX-StarWave\Scope_Display_Layout.json`).
+  Every window opens with the default layout; nothing is saved unless you use File > Save layout, and closing the
+  window drops its waveforms, grids and statistics.
 - Inputs use a "latest waveform" mailbox, so a fast source can't build up a queue behind the display.
 
 Code: `Advance_Windows/Scope_Display` (`Core` is WPF-free and tested in `NX-StarWave.Tests`; the node is

@@ -187,14 +187,28 @@ namespace Scope_Display
 
         // ---------------------------------------------------------------- closing
 
-        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
-        {
-            try { Save_Last_Layout(); } catch (Exception) { }
-        }
-
+        /// <summary>Nothing is saved on close: stop the timer and drop every waveform, grid and statistic so the memory can be reclaimed.</summary>
         private void Window_Closed(object sender, EventArgs e)
         {
-            Refresh_Timer?.Stop();
+            try
+            {
+                if (Refresh_Timer != null)
+                {
+                    Refresh_Timer.Stop();
+                    Refresh_Timer.Tick -= Refresh_Tick;
+                }
+                State.Release();
+                Rebuilding = true;
+                foreach (var g in Grids.Values) g.Doc.Content = null;
+                Grids.Clear();
+                Active_Grid_ = null;
+                Parameters.Clear();
+                Channel_Boxes.Clear();
+                if (Measurements_Anchor != null) Measurements_Anchor.Content = null;
+                if (Descriptors_Anchor != null) Descriptors_Anchor.Content = null;
+                DataContext = null;
+            }
+            catch (Exception) { }
         }
     }
 }

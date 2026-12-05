@@ -14,18 +14,16 @@ namespace Scope_Display
     /// <summary>
     /// Layouts: AvalonDock's XML (where every grid and pane sits, floating windows included) plus the settings
     /// AvalonDock doesn't know about (inputs per grid, timebases, volts/div, measurements), in one JSON file.
-    /// The last layout is saved on close and restored when the window opens.
+    /// Saved and loaded only from File > Save layout / Load layout; nothing is kept when the window closes.
     /// </summary>
     public partial class Scope_Display_Window : MetroWindow
     {
-        private static string Last_Layout_Path =>
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NX-StarWave", "Scope_Display_Layout.json");
-
         private const string Layout_Filter = "Scope display layout (*.scopelayout)|*.scopelayout|All files (*.*)|*.*";
 
+        /// <summary>Every window starts with the default layout; layouts are only saved and loaded from the File menu.</summary>
         private void Window_Loaded_Layout()
         {
-            if (!Load_Last_Layout()) Apply_Defaults();
+            Apply_Defaults();
             Refresh_Descriptors();
         }
 
@@ -137,29 +135,6 @@ namespace Scope_Display
             var a = new LayoutAnchorable { ContentId = id, Title = title, Content = content, CanClose = false, CanHide = true, CanAutoHide = true };
             a.AddToLayout(Dock, AnchorableShowStrategy.Bottom);
             return a;
-        }
-
-        private bool Load_Last_Layout()
-        {
-            try
-            {
-                if (!File.Exists(Last_Layout_Path)) return false;
-                var file = JsonConvert.DeserializeObject<Scope_Layout_File>(File.ReadAllText(Last_Layout_Path));
-                if (file?.Dock_Layout_Xml == null) return false;
-                Apply_Layout(file);
-                return Grids.Count > 0;
-            }
-            catch (Exception ex)
-            {
-                NX_StarWave.Misc.Crash_Log.Write("Scope display: last layout could not be restored", ex);
-                return false;
-            }
-        }
-
-        private void Save_Last_Layout()
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Last_Layout_Path));
-            File.WriteAllText(Last_Layout_Path, JsonConvert.SerializeObject(Capture_Layout(), Formatting.Indented));
         }
 
         private void Save_Layout_As()
