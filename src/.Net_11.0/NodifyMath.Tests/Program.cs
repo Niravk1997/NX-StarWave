@@ -1,4 +1,4 @@
-using Create_Custom_Math_Expression_Node;
+﻿using Create_Custom_Math_Expression_Node;
 using Node_Model_Classes;
 using NodeNetwork_Math;
 using NodifyMath;
@@ -110,6 +110,30 @@ Node_Waveform_Model Wave(Flow_Graph g, params double[] y)
     g.Connect(ch1.Output, hist.Inputs[1]);
     g.Push_Channel(1, Wave(g, 3, 4));
     Check("graph node keeps the latest waveform per input", hist.Latest_Inputs[1]?.Y_Values[1] == 4 && hist.Latest_Inputs[0] == null);
+}
+
+// ---------------------------------------------------------------- scope display node
+{
+    var g = New_Graph();
+    var ch1 = new Channel_Node(1, "Channel 1", "#0072BD");
+    var ch3 = new Channel_Node(3, "Channel 3", "#0072BD");
+    var scope = new Graph_Node(Graph_Kind.Scope_Display);
+    g.Add_Node(ch1); g.Add_Node(ch3); g.Add_Node(scope);
+    Check("scope display node: 4 inputs C1-C4 with WaveRunner colors", scope.Inputs.Count == 4 && scope.Inputs[3].Name == "C4"
+        && scope.Settings[0].Color == "#FFF2E600" && scope.Settings[3].Color == "#FF3DE05A" && scope.Category == NodeCategory.YT_Graphs && scope.Title == "4 Inputs");
+    g.Connect(ch1.Output, scope.Inputs[0]);
+    g.Connect(ch3.Output, scope.Inputs[2]);
+    g.Push_Channel(3, Wave(g, 7, 8));
+    g.Push_Channel(1, Wave(g, 1, 2));
+    Check("scope display node keeps each input separately", scope.Latest_Inputs[0]?.Y_Values[1] == 2 && scope.Latest_Inputs[2]?.Y_Values[0] == 7
+        && scope.Latest_Inputs[1] == null && scope.Latest_Inputs[3] == null);
+
+    scope.Inputs[1].Name = "Current"; scope.Settings[1].Color = "#FF112233";
+    var g2 = New_Graph();
+    var warnings = Node_Layout.Restore(g2, Node_Layout.To_Json(g));
+    var scope2 = g2.Nodes.OfType<Graph_Node>().Single();
+    Check("scope display node survives a layout round trip", warnings.Count == 0 && scope2.Kind == Graph_Kind.Scope_Display && scope2.Inputs.Count == 4
+        && scope2.Inputs[1].Name == "Current" && scope2.Settings[1].Color == "#FF112233" && g2.Connections.Count == 2, string.Join("; ", warnings));
 }
 
 // ---------------------------------------------------------------- save / restore

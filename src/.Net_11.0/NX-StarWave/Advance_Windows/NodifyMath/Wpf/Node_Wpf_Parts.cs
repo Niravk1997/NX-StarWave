@@ -4,8 +4,11 @@ using Histogram_2_Input;
 using Node_Model_Classes;
 using NX_StarWave;
 using NX_StarWave.Waveform_Model_Classes;
+using Scope_Display;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Media;
 using System.Threading;
 using System.Windows;
@@ -106,12 +109,26 @@ namespace NodifyMath
 
         public bool Is_Histogram => Kind == Graph_Kind.Histogram || Kind == Graph_Kind.Histogram_2_Inputs;
         public bool Has_Two_Inputs => Kind == Graph_Kind.Histogram_2_Inputs;
+        public bool Is_Scope_Display => Kind == Graph_Kind.Scope_Display;
+        public bool Is_Single_Input_Settings => !Is_Scope_Display;
+
+        /// <summary>Name + color rows for the scope display's settings panel.</summary>
+        public IReadOnlyList<Input_Row> Input_Rows => Input_Rows_ ??= Inputs.Select((p, i) => new Input_Row(p, Settings[i])).ToList();
+        private List<Input_Row> Input_Rows_;
+
+        public sealed class Input_Row
+        {
+            public Flow_Port Port { get; }
+            public Input_Settings Settings { get; }
+            public Input_Row(Flow_Port port, Input_Settings settings) { Port = port; Settings = settings; }
+        }
 
         public string Kind_Name => Kind switch
         {
             Graph_Kind.YT => "YT Graph",
             Graph_Kind.FFT => "FFT Graph",
             Graph_Kind.Histogram => "Histogram",
+            Graph_Kind.Scope_Display => "Scope Display",
             _ => "Histogram (2 inputs)",
         };
 
@@ -124,6 +141,9 @@ namespace NodifyMath
                 Graph_Kind.YT => () => new YT_Plotter(Window_Title(), name_1, color_1, name_1, Units, To_Channel_Data(Latest_Inputs[0])),
                 Graph_Kind.FFT => () => new FFT_Plotter(Window_Title(), name_1, color_1, Units, To_Channel_Data(Latest_Inputs[0])),
                 Graph_Kind.Histogram => () => new Histogram_Plotter(Window_Title(), name_1, color_1, Units, name_1, To_Channel_Data(Latest_Inputs[0]), Settings[0].Bucket_Count),
+                Graph_Kind.Scope_Display => () => new Scope_Display_Window(Window_Title(" - Scope Display"),
+                                                                          Inputs.Select(p => p.Name).ToArray(), Settings.Select(x => x.Color).ToArray(), Units,
+                                                                          Latest_Inputs.Select(To_Channel_Data).ToArray()),
                 _ => () => new Histogram_2_Input_Window(Window_Title(), Units, Title, Settings[0].Bucket_Count, Settings[1].Bucket_Count,
                                                         Inputs[0].Name, Inputs[1].Name, Settings[0].Color, Settings[1].Color,
                                                         To_Channel_Data(Latest_Inputs[0]), To_Channel_Data(Latest_Inputs[1])),
@@ -142,6 +162,7 @@ namespace NodifyMath
                     case YT_Plotter yt: yt.Waveform_Data_Queue.Add(data); break;
                     case FFT_Plotter fft: fft.Waveform_Data_Queue.Add(data); break;
                     case Histogram_Plotter h: h.Waveform_Data_Queue.Add(data); break;
+                    case Scope_Display_Window scope: scope.Post(input_Index, data); break;
                     case Histogram_2_Input_Window h2:
                         if (input_Index == 0) h2.Input_1_Data_Queue.Add(data); else h2.Input_2_Data_Queue.Add(data);
                         break;

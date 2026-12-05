@@ -291,6 +291,9 @@ foreach (int n in new[] { 1000, 1001, 4096, 130000, 7919 })
     }
 }
 
+// ---------- scope display ----------
+Scope_Display_Tests.Run((n, ok, d) => Check(n, ok, d));
+
 // ---------- automatic measurements ----------
 {
     int at = Array.IndexOf(args, "--sqlite");

@@ -1,4 +1,4 @@
-using MahApps.Metro.Controls;
+﻿using MahApps.Metro.Controls;
 using Node_Model_Classes;
 using NodeNetwork_Math;
 using Nodify;
@@ -118,6 +118,7 @@ namespace NodifyMath
             Palette.Add_Or_Replace(new Palette_Entry("X1 with a Value", NodeCategory.Basic_Math, "Add, subtract, multiply or divide a waveform by a constant", "#FF00B7F4", () => new Value_Math_Node()));
             Palette.Add_Or_Replace(new Palette_Entry("Waveform Shift", NodeCategory.Basic_Math, "Rotate the samples left or right", "#FF00B7F4", () => new Waveform_Shift_Node()));
             Palette.Add_Or_Replace(new Palette_Entry("YT Graph", NodeCategory.YT_Graphs, "Shows its input in a YT graph window", "#FF7B68EE", () => new Graph_Node(Graph_Kind.YT)));
+            Palette.Add_Or_Replace(new Palette_Entry("Scope Display (4 inputs)", NodeCategory.YT_Graphs, "LeCroy WaveRunner-style display: C1-C4 on dockable grids with measurements", "#FF2B4E8C", () => new Graph_Node(Graph_Kind.Scope_Display, "#FF2B4E8C")));
             Palette.Add_Or_Replace(new Palette_Entry("FFT Graph", NodeCategory.FFT_Graphs, "Shows the spectrum of its input", "#FF7B68EE", () => new Graph_Node(Graph_Kind.FFT)));
             Palette.Add_Or_Replace(new Palette_Entry("Histogram (1 input)", NodeCategory.Histogram_Graphs, "Histogram of its input", "#FF7B68EE", () => new Graph_Node(Graph_Kind.Histogram)));
             Palette.Add_Or_Replace(new Palette_Entry("Histogram (2 inputs)", NodeCategory.Histogram_Graphs, "Two histograms in one window", "#FF7B68EE", () => new Graph_Node(Graph_Kind.Histogram_2_Inputs)));

@@ -152,9 +152,34 @@ record reads 0.28% high. It is the worst CH1 result in the table.
 
 Tests: `dotnet run -c Release -- --sqlite <file>` in `src/.Net_11.0/NX-StarWave.Tests` adds the recording comparison.
 
+## Scope Display (WaveRunner-style window, NodifyMath node)
+
+NodifyMath > YT Graphs > **Scope Display (4 inputs)**. Wire up to four waveforms into C1-C4 and press the graph button.
+
+- **Grids** are AvalonDock documents. Drag a grid's tab to split the area, stack grids as tabs, or float a grid in its
+  own window. Display > Arrange grids: Single, Dual (C1+C2 / C3+C4), Quad (one input per grid), Tabs.
+  Display > New grid; right-click a grid to choose its inputs, zoom, center on the trigger, or close it.
+- **Each grid** is 10 x 8 divisions with its own timebase. Wheel = time/div (1-2-5) around the pointer,
+  drag = move in time, double-click = whole record. Mouse readout of time and every trace's value.
+  Ground markers (1-4) on the left edge, trigger point (t = 0) on the top edge.
+- **Traces:** min/max per pixel column when zoomed out (a 1-sample glitch on a 1M-point record still shows),
+  sin(x)/x reconstruction when there are fewer samples than pixels (Display > Interpolation).
+- **Channel boxes** (C1-C4): wheel = volts/div, Ctrl+wheel = offset, click for options. Volts/div and offset are
+  per input, shared by all grids, like a scope. Auto Setup rescales everything.
+- **Timebase box:** the active grid's time/div, center time, samples and sample rate.
+- **Measurements:** P1-P8 with value / mean / min / max / sdev / num / status, from the same engine as the statistics
+  table. Click a header to pick the measurement and source. Clear Sweeps resets the statistics.
+- **Stop / Run** freezes the display. File: save / load layouts (`.scopelayout`), reset, save a PNG of the window.
+  The last layout is restored next time (`%LOCALAPPDATA%\NX-StarWave\Scope_Display_Layout.json`).
+- Inputs use a "latest waveform" mailbox, so a fast source can't build up a queue behind the display.
+
+Code: `Advance_Windows/Scope_Display` (`Core` is WPF-free and tested in `NX-StarWave.Tests`; the node is
+`Graph_Kind.Scope_Display` and is tested in `NodifyMath.Tests`).
+
 ## Suggested next steps
 
 1. Move `Peaks_Finder`, FFT computation and averaging into shared classes (three identical 1,123-line `Peaks_Finder.cs` copies remain).
 2. Replace the polling timers with `BlockingCollection.GetConsumingEnumerable()` consumer threads.
 3. Give display windows a "latest frame only" mailbox instead of unbounded queues.
 4. Two-channel measurements (skew, phase, delay between channels) on top of the measurement engine.
+5. Scope Display: cursors, persistence, and zoom/math traces.

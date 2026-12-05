@@ -17,5 +17,7 @@
     <Compile Include="..\NX-StarWave\Oscilloscope_Waveform_Data_Process\*.cs" Link="Linked\%(Filename)%(Extension)" />
     <Compile Include="..\NX-StarWave\Auto_Measurements\Engine\*.cs" Link="Linked\%(Filename)%(Extension)" />
     <Compile Include="..\NX-StarWave\Misc\Helpful_Functions.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Advance_Windows\Scope_Display\Core\*.cs" Link="Linked\Scope_Display\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Waveform_Model_Classes\Channel_Waveform_Data_Model_Class.cs" Link="Linked\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
