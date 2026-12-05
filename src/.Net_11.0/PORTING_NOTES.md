@@ -141,9 +141,9 @@ New engine (`Auto_Measurements/Engine`, WPF-free):
 Statistics table (also the gated measurements table):
 - Right-click > **Measurements** picks any of the above (Default set / All). New tables remember the last selection.
 - Right-click > **Measurement Settings**: reference levels, hysteresis, Top/Base method. Changing them resets statistics.
-- Count/Mean/Min/Max/Stdev include every cycle for timing measurements (like the scope's "num"; switchable to one
-  value per record in Measurement Settings), every record otherwise.
-  Value is the current record. Plot and Save still keep one value per record.
+- Count/Mean/Min/Max/Stdev have one value per waveform, as before. Measurement Settings > Statistics of timing
+  measurements > Every cycle makes timing measurements add every cycle instead (like the scope's "num"), so one 25-cycle
+  waveform then gives a count of 24 periods. Value is always the current waveform.
 - Invalid results (e.g. no edges) show `---` and are left out of the statistics; before, they were added as 0.
 
 Note on the recording: CH1 record 139 (0-based) has one cycle about one sample (0.47 ns) short on both its rising and

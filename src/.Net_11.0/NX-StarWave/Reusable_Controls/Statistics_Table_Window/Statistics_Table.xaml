@@ -123,7 +123,7 @@
                     <Label Grid.Column="3" Content="Min" Style="{StaticResource Label_Style}"/>
                     <Label Grid.Column="4" Content="Max" Style="{StaticResource Label_Style}"/>
                     <Label Grid.Column="5" Content="Stdev" Style="{StaticResource Label_Style}"/>
-                    <Label Grid.Column="6" Content="Count" Style="{StaticResource Count_Value_Style}" ToolTip="Number of values in the statistics: every cycle of timing measurements (or one per record, see Measurement Settings), one per record for the others"/>
+                    <Label Grid.Column="6" Content="Count" Style="{StaticResource Count_Value_Style}" ToolTip="Number of values in the statistics: one per waveform (timing measurements can count every cycle instead, see Measurement Settings)"/>
                     <Button Grid.Column="7" Content="Reset All" Click="All_Measurement_Reset_Click"/>
                 </Grid>
 

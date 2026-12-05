@@ -136,7 +136,7 @@ namespace Statistics_Table
             Settings_Menu.Items.Add(topbase);
 
             var stats = new MenuItem { Header = "Statistics of timing measurements" };
-            foreach (var (per_cycle, name) in new[] { (true, "Every cycle (scope style)"), (false, "One value per record") })
+            foreach (var (per_cycle, name) in new[] { (false, "One value per waveform"), (true, "Every cycle in the waveform (scope style)") })
             {
                 var item = new MenuItem { Header = name, IsCheckable = true, IsChecked = Settings_Snapshot.Statistics_Per_Cycle == per_cycle };
                 item.Click += (s, e) => Change_Settings(x => x.Statistics_Per_Cycle = per_cycle);
