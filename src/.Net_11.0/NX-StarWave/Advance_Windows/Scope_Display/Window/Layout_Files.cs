@@ -99,11 +99,16 @@ namespace Scope_Display
                     else if (id == "Descriptors") e.Content = Descriptors_View;
                     else if (id.StartsWith("Grid_", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int gid)
                              && grid_Settings.TryGetValue(gid, out var gs) && e.Model is LayoutDocument doc)
-                        Attach_Grid(doc, gs);
+                        e.Content = Attach_Grid(doc, gs, set_Content: false);
                     else e.Cancel = true;
                 };
                 using (var reader = new StringReader(file.Dock_Layout_Xml))
                     serializer.Deserialize(reader);
+
+                // Forget grids whose document did not make it into the loaded layout.
+                var live = new HashSet<LayoutDocument>(Dock.Layout.Descendents().OfType<LayoutDocument>());
+                foreach (int id in Grids.Where(g => !live.Contains(g.Value.Doc)).Select(g => g.Key).ToList())
+                    Grids.Remove(id);
             }
             finally
             {

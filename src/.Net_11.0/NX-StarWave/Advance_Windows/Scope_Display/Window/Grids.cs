@@ -42,8 +42,12 @@ namespace Scope_Display
             return doc;
         }
 
-        /// <summary>Puts a grid view into a dock document (new, or one recreated by a layout load) and tracks it.</summary>
-        private void Attach_Grid(LayoutDocument doc, Grid_Settings settings)
+        /// <summary>
+        /// Creates a grid view for a dock document (new, or one recreated by a layout load) and tracks it. During a
+        /// layout load the view must be handed back through the callback's e.Content instead (set_Content = false):
+        /// AvalonDock closes a recreated document whose model already has content but whose e.Content is empty.
+        /// </summary>
+        private Scope_Grid_View Attach_Grid(LayoutDocument doc, Grid_Settings settings, bool set_Content = true)
         {
             var view = new Scope_Grid_View(State, settings);
             view.View_Changed += g => { Set_Active_Grid(g); Refresh_Timebase_Box(); };
@@ -53,7 +57,7 @@ namespace Scope_Display
 
             doc.Title = settings.Title;
             doc.ContentId = "Grid_" + settings.Id;
-            doc.Content = view;
+            if (set_Content) doc.Content = view;
             doc.Closed += (s, e) =>
             {
                 if (Rebuilding) return;
@@ -61,6 +65,7 @@ namespace Scope_Display
                 Refresh_Timebase_Box();
             };
             Grids[settings.Id] = (doc, view);
+            return view;
         }
 
         /// <summary>Adds a grid next to the existing ones (new tab in the first document pane).</summary>
