@@ -170,8 +170,7 @@ namespace Scope_Display
             {
                 var menu = new ContextMenu();
                 Fill_Channel_Menu(menu, box.Index);
-                menu.PlacementTarget = (UIElement)sender;
-                menu.IsOpen = true;
+                Show_Menu(menu, (FrameworkElement)sender);
             }
         }
 
@@ -193,8 +192,7 @@ namespace Scope_Display
         {
             var menu = new ContextMenu();
             Fill_Timebase_Menu(menu);
-            menu.PlacementTarget = (UIElement)sender;
-            menu.IsOpen = true;
+            Show_Menu(menu, (FrameworkElement)sender);
         }
 
         private void Timebase_Box_Wheel(object sender, MouseWheelEventArgs e)
@@ -204,6 +202,16 @@ namespace Scope_Display
             g.Zoom(e.Delta > 0 ? -1 : 1, g.Center_Time);
             Refresh_Timebase_Box();
             e.Handled = true;
+        }
+
+        /// <summary>Opens a menu under an element. Attached as its ContextMenu so it uses this window's (dark) theme.</summary>
+        private static void Show_Menu(ContextMenu menu, FrameworkElement owner)
+        {
+            owner.ContextMenu = menu;
+            menu.Closed += (s, e) => { if (owner.ContextMenu == menu) owner.ContextMenu = null; };
+            menu.PlacementTarget = owner;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
         }
 
         // ---------------------------------------------------------------- screen image

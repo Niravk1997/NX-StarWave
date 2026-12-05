@@ -1,4 +1,5 @@
 using Auto_Measurements;
+using ControlzEx.Theming;
 using MahApps.Metro.Controls;
 using NX_StarWave.Waveform_Model_Classes;
 using System;
@@ -30,6 +31,9 @@ namespace Scope_Display
         public Scope_Display_Window(string window_Title, string[] input_Names, string[] input_Colors, string units, Channel_Waveform_Data[] initial = null)
         {
             InitializeComponent();
+            // Dark like the scope, whatever the application theme is: the theme goes into this window's own resources,
+            // so menus, context menus and buttons in here turn dark and the rest of the application is unaffected.
+            try { ThemeManager.Current.ChangeTheme(this, "Dark.Blue"); } catch (Exception) { }
             Title = string.IsNullOrWhiteSpace(window_Title) ? "Scope Display" : window_Title;
             Default_Units = string.IsNullOrWhiteSpace(units) ? "V" : units;
             State = new Scope_State(input_Names, input_Colors);

@@ -46,8 +46,7 @@ namespace Scope_Display
             {
                 var menu = new ContextMenu();
                 Fill_Parameter_Menu(menu, p);
-                menu.PlacementTarget = (UIElement)sender;
-                menu.IsOpen = true;
+                Show_Menu(menu, (FrameworkElement)sender);
             }
         }
 
