@@ -1,0 +1,111 @@
+# .NET 11 port: notes
+
+This branch moves NX-StarWave from .NET Framework 4.7.2 to **.NET 11 (`net11.0-windows10.0.19041.0`, WPF, win-x64)**.
+The source now lives in `src/NX-StarWave/` (it was `src/.Net_Framework_4.7.2/`).
+
+## Build and run (Windows)
+
+1. Install the .NET 11 SDK (or Visual Studio with .NET 11 support).
+   To only *run* a prebuilt copy, the .NET 11 Desktop Runtime is enough.
+2. Install a VISA implementation with VISA.NET support for .NET (not only .NET Framework).
+   Examples are NI-VISA, Keysight IO Libraries and R&S VISA. You don't need one if you only use the AR488 serial adapter.
+3. `dotnet build src/NX-StarWave/NX-StarWave.sln`
+4. `dotnet run --project src/NX-StarWave/NX-StarWave.csproj`
+5. Processing tests (run on any OS): `dotnet run --project src/NX-StarWave.Tests`
+
+## Project changes
+
+- Converted to an SDK-style `.csproj` with `PackageReference`. `packages.config`, binding redirects and `App.config` are gone.
+- Removed references the code never used: Entity Framework 6 (only plain `SQLiteConnection` is used), `System.Web`,
+  Windows Forms, log4net, Microsoft.Xaml.Behaviors, and the in-box polyfills (`System.Memory`, `System.ValueTuple`, ...).
+- Removed the unused `Properties/Settings.*` files.
+- Replaced `Ookii.Dialogs.Wpf` with the built-in WPF `Microsoft.Win32.OpenFolderDialog`.
+- Removed the ROBOCOPY post-build step that moved DLLs into `NX_StarWave_Files\`. Modern .NET resolves
+  dependencies from `*.deps.json` and does not support `<probing privatePath>`, so the moved DLLs would not load.
+  For a tidy single-folder release, use `dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true`.
+- VISA: the old build loaded `Ivi.Visa` 5.11 from the GAC, which modern .NET cannot use.
+  It now references the IVI Foundation `IviFoundation.Visa` 8.0.0 package. The API (`GlobalResourceManager`,
+  `MessageBasedFormattedIO`) is unchanged.
+- The target framework includes a Windows 10 SDK version (`10.0.19041.0`) so ReactiveUI.WPF uses its modern .NET build
+  instead of falling back to the .NET Framework one. `SupportedOSPlatformVersion` stays 7.0, so this doesn't raise the minimum Windows version.
+- log4net (pulled in by NodeNetwork) is pinned to 3.6.0 to fix advisory GHSA-4f7c-pmjv-c25w. NodeNetwork's only log4net call,
+  `LogManager.GetLogger`, is checked to exist in 3.6.0.
+
+## Bug fixes and improvements
+
+| Area | Problem | Fix |
+|---|---|---|
+| Locale | `double.Parse` used the PC's locale. On French (Canada), German, etc. every WFMPre parse threw `FormatException` (confirmed) | Instrument parsing uses `InvariantCulture`; the app also sets invariant culture at startup for the other ~90 parses |
+| Time axis | `Linspace(start, start + N·XINCR, N)` spaced points by `N/(N−1)·XINCR` (0.2% error at 500 points, confirmed) | `x[i] = start + i·XINCR` |
+| Parser | `BN_FMT`/`BYT_OR` were read but ignored; a short CURVE read threw an index error | Supports RP/RI (signed) and MSB/LSB in 8 and 16 bit; reports truncated data clearly; no `RemoveRange` buffer copy |
+| FFT DC bin | DC was scaled by `2/N` and `/√2`, reading √2 (+3 dB) high | Shared `Spectrum_Scaling.Bin_Rms`, now used by all 6 FFT windows (17 copies of the formula replaced) |
+| FFT silence | `Log10(0)` gave `-∞` and broke axes and peak finding | Clamped to a −400 dB floor |
+| FFT averaging | Averaged dB values, which reads noise about 2.5 dB low (confirmed in tests) | Averages linear power, then converts back, in all 4 averaging FFT windows |
+| Window dragging | MahApps 2.4.9 reflected on `Window.CriticalHandle`, removed in .NET 10+, so no MetroWindow could be dragged | MahApps.Metro 2.4.11 / ControlzEx 5.0.2 (MahApps issue #4554) |
+| NodeNetwork Calculator crash | NodeNetwork 6.0.0 calls DynamicData methods whose signatures changed after 7.1.1; the ReactiveUI 19 stack forced DynamicData 8, so opening the window threw `MissingMethodException` | ReactiveUI/ReactiveUI.WPF 13.2.18, DynamicData 7.1.1, Splat 11.0.1, the versions NodeNetwork was built against. Every type/method reference in the output now resolves against the real .NET 11 Windows runtime |
+| Window threads | Each window is created on its own thread with the constructor outside any try/catch, so one failing window terminated the app | 25 open routines now include the constructor in their existing try/catch; the other 77 are wrapped in `Window_Thread_Guard`; NodeNetwork's open has full error handling |
+| Crash reporting | Unhandled errors closed the app with no trace | Global handlers write `%LOCALAPPDATA%\NX-StarWave\crash.log` and show the error |
+| GZip strings | On .NET 6+, `GZipStream.Read` may return fewer bytes than asked; `DecompressString` would silently truncate | `ReadExactly` |
+| Data dispatch | Four copy-pasted channel blocks; an exception also logged a misleading "Data Points" hint; `if (w != null) w.Queue.Add` could race with a window closing | One `Process_Channel` routine; `w?.Queue.Add(...)` reads the window field once |
+
+## Verified vs not verified
+
+- **Verified:** the full app builds on the .NET 11 SDK (11.0.100) with **0 errors and 0 warnings**, producing `NX_StarWave.exe`.
+  Every assembly, type and method reference in the build output (including all third-party DLLs) resolves against the real .NET 11 Windows runtime. The processing tests (`NX-StarWave.Tests`, 47 checks) and NodifyMath engine tests (`NodifyMath.Tests`, 29 checks) pass on .NET 11.
+- **Not verified:** actually running the app. It was compiled on Linux, and WPF only runs on Windows. Things to try first:
+  open each window type, connect to the scope (VISA and AR488), save/load in the Waveform Player, and build a small NodifyMath network.
+
+## Color graded FFT (persistence spectrum)
+
+Reworked to behave like an oscilloscope / real-time spectrum analyzer persistence display:
+
+- **Fixed display grid** (default 1000 x 400 cells, adjustable) instead of one column per FFT bin. Memory and drawing cost no longer grow with the record length (a 1M-point record used an 800 MB hit map; now 1.6 MB).
+- **Connected traces**: consecutive bins are joined, so steep edges and narrow peaks are continuous lines instead of scattered dots, and when there are more bins than columns every peak is kept (min/max per column).
+- **Persistence**: variable (fades with a time constant in seconds, in real time, also while acquisition is stopped) or infinite.
+- **Intensity**: logarithmic by default, so rare events stay visible next to the dominant signal; optional fixed clipping in hits.
+- **Scope look**: black screen, dim graticule, "Persistence (Scope)" temperature palette (rare = blue, frequent = red, busiest = white), real Hz / dB axes, optional live trace on top.
+- **Every acquisition counts**: all queued waveforms are drawn into the grid; the screen redraws at most ~30 times per second.
+- **Performance**: new mixed-radix FFT (`Signal_Processing/Mixed_Radix_FFT.cs`, 3-16x faster than MathNet at scope record lengths, and more accurate at 1M points), cached FFT window, no per-frame allocations, and the bitmap is built off the UI thread. A 1M-point frame went from ~1.24 s to ~72 ms (17x).
+
+## Interpolation (sin(x)/x, linear, cubic)
+
+- **Sinc** is now a Kaiser-windowed sinc FIR (32 taps, about 80 dB rejection) applied polyphase, like an oscilloscope's sin(x)/x
+  (`Signal_Processing/Sinc_Resampler.cs`). It passes through every sample, matches band-limited signals to about 1e-4 up to 0.4 cycles/sample,
+  doesn't ring at the record ends (mirror extension), and runs in O(N x factor x 32): 130k points x10 takes ~30 ms.
+  The old version plotted values computed on one grid against times from another (stretched by N/(N-1), ending one sample late),
+  never landed on the real samples, rang at the ends, and was O(N^2 x factor).
+- **All types** now use the same output grid, X[0] + k x dx / factor, so every original sample is on it. Points past the final sample
+  hold its value instead of extrapolating (the old grid ran to Stop_Time, one sample past the last point).
+
+## NodifyMath (new window, Nodify editor)
+
+A second node-math window built on [Nodify](https://github.com/miroiu/nodify) 7.3, opened from the **NodifyMath** button next to
+NodeMath. NodeMath is unchanged and still available.
+
+- **Nodes:** oscilloscope channels 1-4, remote channels 5-12, basic math (+ - * /), value math (6 operations), waveform shift,
+  custom expressions (1-7 inputs, mXparser or MathNet.Symbolics), YT / FFT / histogram / 2-input histogram graph nodes.
+  Math nodes have the status light, NaN / infinity / min / max counters, settings (name, units, time-axis input, operation)
+  and buttons that open YT, histogram and FFT windows of their result.
+- **Same behavior as NodeMath:** multi-input nodes compute when every input has new data with matching length and total time
+  (or on any new input, Config menu); bad samples become 0 and are counted.
+- **Editor:** categorized, searchable node list (double-click or drag onto the canvas), right-click "Add Node Here",
+  Delete removes selected nodes, Alt+click removes a wire, wires are colored by their source node, loops are refused.
+- **Layouts:** saved as `.nodify` (JSON). **NodeMath `.node` layouts load directly** (Layout > Load).
+- **Shared with NodeMath:** custom expression files and the auto-loaded expression config, the Create Custom Math Expression
+  window, the remote channels config file and setup window.
+- Also: collapse / uncollapse all, auto layout (left to right by data-flow depth), fit to screen, background / grid colors,
+  copy / save image, draw mode, output log.
+- **Engine:** `Advance_Windows/NodifyMath/Engine` is WPF-free and runs all waveform processing on one background thread
+  (no locks in node code). Tested by `src/NodifyMath.Tests` (29 checks, runs on any OS).
+
+Fixes found while building it, which also apply to NodeMath:
+- The expression parsers set a bad result to 0 *before* checking its type, so the NaN / infinity / limit counters
+  never counted anything. They now count first.
+- The Create Custom Math Expression and Remote Channels Setup windows now talk to their host window through
+  small interfaces (`ICustom_Math_Expression_Node_Host`, `IRemote_Channels_Host`), so both windows can use them.
+
+## Suggested next steps
+
+1. Move `Peaks_Finder`, FFT computation and averaging into shared classes (three identical 1,123-line `Peaks_Finder.cs` copies remain).
+2. Replace the polling timers with `BlockingCollection.GetConsumingEnumerable()` consumer threads.
+3. Give display windows a "latest frame only" mailbox instead of unbounded queues.

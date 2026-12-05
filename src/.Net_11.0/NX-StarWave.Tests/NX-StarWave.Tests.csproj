@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dependency-free checks of the signal-processing core (runs on any OS).
+       Run with: dotnet run -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <Optimize>true</Optimize>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\NX-StarWave\Signal_Processing\*.cs" Link="Linked\%(Filename)%(Extension)" />
+    <Compile Include="..\NX-StarWave\Oscilloscope_Waveform_Data_Process\*.cs" Link="Linked\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

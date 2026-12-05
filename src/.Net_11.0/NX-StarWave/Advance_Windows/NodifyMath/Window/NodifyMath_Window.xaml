@@ -1,0 +1,657 @@
+<mah:MetroWindow
+    x:Class="NodifyMath.NodifyMath_Window"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:colorpicker="clr-namespace:ColorPicker;assembly=ColorPicker"
+    xmlns:mah="clr-namespace:MahApps.Metro.Controls;assembly=MahApps.Metro"
+    xmlns:nodify="https://miroiu.github.io/nodify"
+    xmlns:local="clr-namespace:NodifyMath"
+    mc:Ignorable="d"
+    Title="NodifyMath"
+    TitleCharacterCasing="Normal"
+    Height="700"
+    Width="1100"
+    Closed="Window_Closed">
+    <mah:MetroWindow.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Nodify;component/Themes/Dark.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <local:Hex_To_Brush_Converter x:Key="Hex"/>
+            <local:Status_To_Brush_Converter x:Key="Status_Brush"/>
+            <local:Status_To_Text_Converter x:Key="Status_Text"/>
+            <local:Bool_To_Visibility_Converter x:Key="Bool_Vis"/>
+            <local:Bool_To_Highlight_Converter x:Key="Highlight"/>
+            <local:Count_At_Least_Converter x:Key="At_Least"/>
+
+            <Geometry x:Key="Config_ICON">M17.25,12C17.25,12.23 17.23,12.46 17.2,12.68L18.68,13.84C18.81,13.95 18.85,14.13 18.76,14.29L17.36,16.71C17.27,16.86 17.09,16.92 16.93,16.86L15.19,16.16C14.83,16.44 14.43,16.67 14,16.85L13.75,18.7C13.72,18.87 13.57,19 13.4,19H10.6C10.43,19 10.28,18.87 10.25,18.7L10,16.85C9.56,16.67 9.17,16.44 8.81,16.16L7.07,16.86C6.91,16.92 6.73,16.86 6.64,16.71L5.24,14.29C5.15,14.13 5.19,13.95 5.32,13.84L6.8,12.68C6.77,12.46 6.75,12.23 6.75,12C6.75,11.77 6.77,11.54 6.8,11.32L5.32,10.16C5.19,10.05 5.15,9.86 5.24,9.71L6.64,7.29C6.73,7.13 6.91,7.07 7.07,7.13L8.81,7.84C9.17,7.56 9.56,7.32 10,7.15L10.25,5.29C10.28,5.13 10.43,5 10.6,5H13.4C13.57,5 13.72,5.13 13.75,5.29L14,7.15C14.43,7.32 14.83,7.56 15.19,7.84L16.93,7.13C17.09,7.07 17.27,7.13 17.36,7.29L18.76,9.71C18.85,9.86 18.81,10.05 18.68,10.16L17.2,11.32C17.23,11.54 17.25,11.77 17.25,12M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M12,10C10.89,10 10,10.89 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12C14,10.89 13.1,10 12,10Z</Geometry>
+            <Geometry x:Key="YT_Graph_ICON">M4.13 12H4a2 2 0 1 0 1.8 1.11L7.86 10a2.03 2.03 0 0 0 .65-.07l1.55 1.55a2 2 0 1 0 3.72-.37L15.87 8H16a2 2 0 1 0-1.8-1.11L12.14 10a2.03 2.03 0 0 0-.65.07L9.93 8.52a2 2 0 1 0-3.72.37L4.13 12zM0 4c0-1.1.9-2 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V4z</Geometry>
+            <Geometry x:Key="Histogram_Graph_ICON">M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3M9 17H7V10H9V17M13 17H11V7H13V17M17 17H15V13H17V17Z</Geometry>
+            <Geometry x:Key="FFT_Graph_ICON">M9,7V17H11V13H14V11H11V9H15V7H9M5,3H19A2,2 0 0,1 21,5V19A2,2 0 0,1 19,21H5A2,2 0 0,1 3,19V5A2,2 0 0,1 5,3Z</Geometry>
+            
+            <Geometry x:Key="Chevron_Down">M0,0 L5,5 L10,0</Geometry>
+
+            <!-- Small round icon buttons inside nodes -->
+            <Style x:Key="Node_Icon_Button" TargetType="Button">
+                <Setter Property="Width" Value="22"/>
+                <Setter Property="Height" Value="22"/>
+                <Setter Property="Margin" Value="0,0,4,0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="11" Padding="3">
+                                <ContentPresenter/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="Node_Chevron" TargetType="Button">
+                <Setter Property="Width" Value="18"/>
+                <Setter Property="Height" Value="18"/>
+                <Setter Property="Margin" Value="8,0,0,0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="ToolTip" Value="Show / hide details"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="Transparent">
+                                <Path x:Name="Arrow" Data="{StaticResource Chevron_Down}" Stroke="{Binding Foreground_Hex, Converter={StaticResource Hex}}" StrokeThickness="2"
+                                      Width="10" Height="6" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform x:Name="Rotate" Angle="180"/>
+                                    </Path.RenderTransform>
+                                </Path>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Is_Collapsed}" Value="True">
+                                    <Setter TargetName="Arrow" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <RotateTransform Angle="0"/>
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="Node_Label" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="0,0,6,0"/>
+                <Setter Property="Foreground" Value="{Binding Foreground_Hex, Converter={StaticResource Hex}}"/>
+            </Style>
+
+            <Style x:Key="Node_TextBox" TargetType="TextBox" BasedOn="{StaticResource MahApps.Styles.TextBox}">
+                <Setter Property="MinHeight" Value="0"/>
+                <Setter Property="Padding" Value="2,0"/>
+                <Setter Property="Margin" Value="0,1"/>
+                <Setter Property="MinWidth" Value="110"/>
+                <Setter Property="FontSize" Value="12"/>
+            </Style>
+
+            <!-- Node-specific settings (inside the settings panel of math nodes) -->
+            <DataTemplate x:Key="Value_Math_Settings">
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Operation" Style="{StaticResource Node_Label}"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{x:Static local:Value_Math_Node.Operation_Names}" SelectedIndex="{Binding Math_Type}" FontSize="12" MinHeight="0" Margin="0,1"/>
+                    <TextBlock Grid.Row="1" Text="Value" Style="{StaticResource Node_Label}"/>
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Math_Value, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="Shift_Settings">
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition/>
+                        <RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Direction" Style="{StaticResource Node_Label}"/>
+                    <ComboBox Grid.Column="1" SelectedIndex="{Binding Direction}" FontSize="12" MinHeight="0" Margin="0,1">
+                        <ComboBoxItem Content="Right"/>
+                        <ComboBoxItem Content="Left"/>
+                    </ComboBox>
+                    <TextBlock Grid.Row="1" Text="Samples" Style="{StaticResource Node_Label}"/>
+                    <mah:NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Shift_Value}" Minimum="0" Interval="1" NumericInputMode="Numbers" FontSize="12" MinHeight="0" Margin="0,1"/>
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="Expression_Settings">
+                <StackPanel Margin="0,2,0,0" MaxWidth="260">
+                    <TextBlock Style="{StaticResource Node_Label}" TextWrapping="Wrap">
+                        <Run Text="{Binding Output_Name, Mode=OneWay}"/><Run Text=" = "/><Run Text="{Binding Expression, Mode=OneWay}" FontFamily="Consolas"/>
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Node_Label}" Opacity="0.8">
+                        <Run Text="Parser: "/><Run Text="{Binding Library_Speed, Mode=OneWay}"/>
+                    </TextBlock>
+                </StackPanel>
+            </DataTemplate>
+
+            <local:Settings_Template_Selector x:Key="Settings_Selector"
+                                              Value_Math="{StaticResource Value_Math_Settings}"
+                                              Shift="{StaticResource Shift_Settings}"
+                                              Expression="{StaticResource Expression_Settings}"/>
+
+            <!-- Wires take the color of the node they come from -->
+            <DataTemplate x:Key="Connection_Template" DataType="{x:Type local:Flow_Connection}">
+                <nodify:Connection Source="{Binding Output.Anchor}" Target="{Binding Input.Anchor}"
+                                   Stroke="{Binding Output.Node.Background_Hex, Converter={StaticResource Hex}}" StrokeThickness="2.5"/>
+            </DataTemplate>
+
+            <Style x:Key="Node_Container_Style" TargetType="{x:Type nodify:ItemContainer}" BasedOn="{StaticResource {x:Type nodify:ItemContainer}}">
+                <Setter Property="Location" Value="{Binding Location}"/>
+                <Setter Property="IsSelected" Value="{Binding Is_Selected}"/>
+            </Style>
+        </ResourceDictionary>
+    </mah:MetroWindow.Resources>
+
+    <Grid x:Name="NodifyMath_Grid">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250" MinWidth="180"/>
+            <ColumnDefinition Width="2"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="2" x:Name="GridSplitter_Panel"/>
+            <RowDefinition Height="110" MinHeight="10"/>
+        </Grid.RowDefinitions>
+        <Grid.Resources>
+            <Style TargetType="Menu" BasedOn="{StaticResource MahApps.Styles.Menu}">
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="FontSize" Value="12"/>
+            </Style>
+            <Style TargetType="TabControl" BasedOn="{StaticResource MahApps.Styles.TabControl}">
+                <Setter Property="Padding" Value="0"/>
+            </Style>
+            <Style TargetType="TabItem" BasedOn="{StaticResource MahApps.Styles.TabItem}">
+                <Setter Property="mah:HeaderedControlHelper.HeaderFontSize" Value="14"/>
+                <Setter Property="Padding" Value="4,0,4,0"/>
+            </Style>
+            <Style TargetType="colorpicker:PortableColorPicker">
+                <Setter Property="Width" Value="40"/>
+                <Setter Property="Height" Value="20"/>
+            </Style>
+        </Grid.Resources>
+
+        <Menu Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="0" IsEnabled="{Binding NodeEditor_Enable}">
+            <MenuItem Header="Config">
+                <MenuItem Header="Load Custom Math Expression File" Click="Add_Custom_Math_Expressions_From_File_Click"/>
+                <MenuItem Header="Update When Any Input Updates" IsCheckable="True" Click="Update_Some_Inputs_Click"
+                          ToolTip="Off (default): multi-input nodes compute when every input has new data. On: when any input has new data."/>
+            </MenuItem>
+            <MenuItem Header="Debug">
+                <MenuItem Header="Collapse all Nodes" Click="Collapse_all_Nodes_Click"/>
+                <MenuItem Header="Uncollapse all Nodes" Click="Uncollapse_all_Nodes_Click"/>
+                <MenuItem Header="Auto Layout" Click="Auto_Layout_Nodes_Click"/>
+                <MenuItem Header="Fit to Screen" Click="Fit_To_Screen_Click"/>
+                <MenuItem Header="Delete Selected Nodes" InputGestureText="Del" Click="Delete_Selected_Click"/>
+            </MenuItem>
+            <MenuItem Header="Colors">
+                <MenuItem Header="Background">
+                    <colorpicker:PortableColorPicker SelectedColor="{Binding NodeEditor_Background_String, Mode=TwoWay}"/>
+                </MenuItem>
+                <MenuItem Header="Grid">
+                    <colorpicker:PortableColorPicker SelectedColor="{Binding NodeEditor_Grid_String, Mode=TwoWay}"/>
+                </MenuItem>
+            </MenuItem>
+            <MenuItem Header="Create Nodes">
+                <MenuItem Header="Custom Math Expression" Click="Create_Custom_Math_Expression_Node_Window_Open_Click"/>
+            </MenuItem>
+            <MenuItem Header="Remote Channels">
+                <MenuItem Header="Config Remote Channels" Click="Remote_Channels_Config_Window_Open_Click"/>
+                <MenuItem Header="Acquire Remote Channels" IsCheckable="True" IsChecked="{Binding Remote.Get_Remote_Channels_Data, Mode=TwoWay}"/>
+            </MenuItem>
+            <MenuItem Header="Layout">
+                <MenuItem Header="Save Layout" Click="Save_Layout_Click"/>
+                <MenuItem Header="Load Layout (NodifyMath or NodeMath)" Click="Load_Layout_Click"/>
+                <MenuItem Header="Clear" Click="Clear_Layout_Click"/>
+            </MenuItem>
+            <MenuItem Header="Output Log">
+                <MenuItem x:Name="Auto_Scroll" Header="Auto Scroll" IsCheckable="True" IsChecked="True" Click="Auto_Scroll_Click"/>
+                <MenuItem Header="Auto Clear">
+                    <MenuItem x:Name="Auto_Clear_20" Header="20 Logs" IsCheckable="True" IsChecked="False" Click="Auto_Clear_20_Click"/>
+                    <MenuItem x:Name="Auto_Clear_40" Header="40 Logs" IsCheckable="True" IsChecked="True" Click="Auto_Clear_40_Click"/>
+                    <MenuItem x:Name="Auto_Clear_80" Header="80 Logs" IsCheckable="True" IsChecked="False" Click="Auto_Clear_80_Click"/>
+                    <MenuItem x:Name="Auto_Clear_100" Header="100 Logs" IsCheckable="True" IsChecked="False" Click="Auto_Clear_100_Click"/>
+                </MenuItem>
+                <MenuItem x:Name="Save_Log" Header="Save Output Log" Click="Save_Log_Click"/>
+                <MenuItem x:Name="Clear_Log" Header="Clear Output Log" Click="Clear_Log_Click"/>
+            </MenuItem>
+        </Menu>
+
+        <!-- Node list: search, categories, double-click or drag onto the canvas -->
+        <DockPanel Grid.Column="0" Grid.Row="1" Grid.RowSpan="4" IsEnabled="{Binding NodeEditor_Enable}" Margin="2">
+            <TextBox DockPanel.Dock="Top" Text="{Binding Palette.Search_Text, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,4"
+                     mah:TextBoxHelper.Watermark="Search nodes" mah:TextBoxHelper.ClearTextButton="True"/>
+            <TextBlock DockPanel.Dock="Bottom" Text="Double-click or drag a node onto the canvas." TextWrapping="Wrap" FontSize="11" Opacity="0.7" Margin="2,4"/>
+            <ListBox x:Name="Palette_List" ItemsSource="{Binding Palette.View}" KeyDown="Palette_List_KeyDown" BorderThickness="0">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="2,8,0,2" Opacity="0.85"/>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource MahApps.Styles.ListBoxItem}">
+                        <EventSetter Event="MouseDoubleClick" Handler="Palette_Item_DoubleClick"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:Palette_Entry}">
+                        <StackPanel Orientation="Horizontal" Background="Transparent" ToolTip="{Binding Description}"
+                                    MouseLeftButtonDown="Palette_Item_MouseDown" MouseMove="Palette_Item_MouseMove">
+                            <Border Width="12" Height="12" CornerRadius="3" Margin="6,0,8,0" Background="{Binding Background_Hex, Converter={StaticResource Hex}}"/>
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <GridSplitter Grid.Column="1" Grid.Row="1" Grid.RowSpan="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+
+        <nodify:NodifyEditor x:Name="Nodify_Editor" Grid.Column="2" Grid.Row="1" Grid.RowSpan="2"
+                             ItemsSource="{Binding Graph.Nodes}"
+                             Connections="{Binding Graph.Connections}"
+                             SelectedItems="{Binding Selected_Nodes}"
+                             ConnectionCompletedCommand="{Binding Connect_Command}"
+                             RemoveConnectionCommand="{Binding Remove_Connection_Command}"
+                             DisconnectConnectorCommand="{Binding Disconnect_Connector_Command}"
+                             ConnectionTemplate="{StaticResource Connection_Template}"
+                             ItemContainerStyle="{StaticResource Node_Container_Style}"
+                             IsEnabled="{Binding NodeEditor_Enable}"
+                             GridCellSize="10"
+                             AllowDrop="True"
+                             Drop="Editor_Drop"
+                             ContextMenuOpening="Editor_ContextMenuOpening">
+            <nodify:NodifyEditor.InputBindings>
+                <KeyBinding Key="Delete" Command="{Binding Delete_Selection_Command}"/>
+            </nodify:NodifyEditor.InputBindings>
+            <nodify:NodifyEditor.ContextMenu>
+                <ContextMenu>
+                    <MenuItem x:Name="Add_Node_Menu" Header="Add Node Here"/>
+                    <Separator/>
+                    <MenuItem Header="Delete Selected Nodes" Click="Delete_Selected_Click"/>
+                    <MenuItem Header="Fit to Screen" Click="Fit_To_Screen_Click"/>
+                    <Separator/>
+                    <MenuItem Header="Copy Image" Click="RightClick_Copy_NodeNetwork_Image"/>
+                    <MenuItem Header="Save Image" Click="Right_ClickSave_NodeNetwork_Image"/>
+                </ContextMenu>
+            </nodify:NodifyEditor.ContextMenu>
+            <nodify:NodifyEditor.Resources>
+                <Style TargetType="{x:Type nodify:NodeInput}" BasedOn="{StaticResource {x:Type nodify:NodeInput}}">
+                    <Setter Property="Header" Value="{Binding Name}"/>
+                    <Setter Property="IsConnected" Value="{Binding Is_Connected}"/>
+                    <Setter Property="Anchor" Value="{Binding Anchor, Mode=OneWayToSource}"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Foreground" Value="{Binding Node.Foreground_Hex, Converter={StaticResource Hex}}"/>
+                    <Setter Property="BorderBrush" Value="LimeGreen"/>
+                </Style>
+                <Style TargetType="{x:Type nodify:NodeOutput}" BasedOn="{StaticResource {x:Type nodify:NodeOutput}}">
+                    <Setter Property="Header" Value="{Binding Name}"/>
+                    <Setter Property="IsConnected" Value="{Binding Is_Connected}"/>
+                    <Setter Property="Anchor" Value="{Binding Anchor, Mode=OneWayToSource}"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Foreground" Value="{Binding Node.Foreground_Hex, Converter={StaticResource Hex}}"/>
+                    <Setter Property="BorderBrush" Value="LimeGreen"/>
+                </Style>
+
+                <!-- Oscilloscope / remote channel -->
+                <DataTemplate DataType="{x:Type local:Channel_Node}">
+                    <nodify:Node Output="{Binding Outputs}"
+                                 HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
+                                 ContentBrush="{Binding Background_Hex, Converter={StaticResource Hex}, ConverterParameter=0.45}"
+                                 Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
+                        <nodify:Node.Header>
+                            <DockPanel MinWidth="130">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Node_Chevron}" Command="{Binding Toggle_Collapsed_Command}"/>
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}"/>
+                            </DockPanel>
+                        </nodify:Node.Header>
+                        <Grid Visibility="{Binding Is_Collapsed, Converter={StaticResource Bool_Vis}, ConverterParameter=Invert}" Margin="0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/>
+                                <RowDefinition/>
+                                <RowDefinition/>
+                                <RowDefinition/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="Data Points" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Data_Points_String}" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="1" Text="Total Time" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Total_Time_String}" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="2" Text="Start Time" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Start_Time_String}" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="3" Text="Stop Time" Style="{StaticResource Node_Label}"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Stop_Time_String}" Style="{StaticResource Node_Label}"/>
+                        </Grid>
+                    </nodify:Node>
+                </DataTemplate>
+
+                <!-- Math nodes (basic, value, shift, custom expressions) -->
+                <DataTemplate DataType="{x:Type local:Waveform_Math_Node}">
+                    <nodify:Node Input="{Binding Inputs}" Output="{Binding Outputs}"
+                                 HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
+                                 ContentBrush="{Binding Background_Hex, Converter={StaticResource Hex}, ConverterParameter=0.45}"
+                                 Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
+                        <nodify:Node.Header>
+                            <DockPanel MinWidth="150" ToolTip="{Binding Status, Converter={StaticResource Status_Text}}">
+                                <Ellipse DockPanel.Dock="Left" Width="11" Height="11" Margin="0,0,7,0" Stroke="#60000000"
+                                         Fill="{Binding Status, Converter={StaticResource Status_Brush}}"/>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Node_Chevron}" Command="{Binding Toggle_Collapsed_Command}"/>
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}"/>
+                            </DockPanel>
+                        </nodify:Node.Header>
+                        <StackPanel Visibility="{Binding Is_Collapsed, Converter={StaticResource Bool_Vis}, ConverterParameter=Invert}" Margin="0,2">
+                            <StackPanel Orientation="Horizontal" ToolTip="Results replaced by 0: infinite, NaN, below minimum, above maximum">
+                                <TextBlock Text="∞" FontSize="15" Style="{StaticResource Node_Label}" Margin="0,-2,2,0"/>
+                                <TextBlock Text="{Binding Error_Count_Infinity}" Style="{StaticResource Node_Label}"/>
+                                <TextBlock Text="NaN" Style="{StaticResource Node_Label}" Margin="0,0,2,0"/>
+                                <TextBlock Text="{Binding Error_Count_NAN}" Style="{StaticResource Node_Label}"/>
+                                <TextBlock Text="▼" Style="{StaticResource Node_Label}" Margin="0,0,2,0"/>
+                                <TextBlock Text="{Binding Error_Count_Min}" Style="{StaticResource Node_Label}"/>
+                                <TextBlock Text="▲" Style="{StaticResource Node_Label}" Margin="0,0,2,0"/>
+                                <TextBlock Text="{Binding Error_Count_Max}" Style="{StaticResource Node_Label}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Settings" Command="{Binding Toggle_Settings_Command}"
+                                        Background="{Binding Show_Settings, Converter={StaticResource Highlight}}">
+                                    <Path Data="{StaticResource Config_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                </Button>
+                                <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open YT Graph Window" Command="{Binding Open_YT_Command}"
+                                        Background="{Binding YT_Window.Is_Open, Converter={StaticResource Highlight}}">
+                                    <Path Data="{StaticResource YT_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                </Button>
+                                <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open Histogram Graph Window" Command="{Binding Open_Histogram_Command}"
+                                        Background="{Binding Histogram_Window.Is_Open, Converter={StaticResource Highlight}}">
+                                    <Path Data="{StaticResource Histogram_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                </Button>
+                                <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open FFT Graph Window" Command="{Binding Open_FFT_Command}"
+                                        Background="{Binding FFT_Window.Is_Open, Converter={StaticResource Highlight}}">
+                                    <Path Data="{StaticResource FFT_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                </Button>
+                            </StackPanel>
+                            <Grid Visibility="{Binding Show_Settings, Converter={StaticResource Bool_Vis}}" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Name" Style="{StaticResource Node_Label}"/>
+                                <TextBox Grid.Column="1" Text="{Binding Title, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                                <TextBlock Grid.Row="1" Text="Units" Style="{StaticResource Node_Label}"/>
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Units, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                                <TextBlock Grid.Row="2" Text="Time axis from" Style="{StaticResource Node_Label}" Visibility="{Binding Inputs.Count, Converter={StaticResource At_Least}, ConverterParameter=2}"/>
+                                <mah:NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding Primary_Input}" Minimum="1" Maximum="{Binding Inputs.Count}" Interval="1" NumericInputMode="Numbers"
+                                                   FontSize="12" MinHeight="0" Margin="0,1" ToolTip="Input whose X values (time axis) the result uses"
+                                                   Visibility="{Binding Inputs.Count, Converter={StaticResource At_Least}, ConverterParameter=2}"/>
+                                <ContentControl Grid.Row="3" Grid.ColumnSpan="2" Content="{Binding}" ContentTemplateSelector="{StaticResource Settings_Selector}"/>
+                            </Grid>
+                        </StackPanel>
+                    </nodify:Node>
+                </DataTemplate>
+
+                <!-- YT / FFT / histogram display nodes -->
+                <DataTemplate DataType="{x:Type local:Graph_Node}">
+                    <nodify:Node Input="{Binding Inputs}"
+                                 HeaderBrush="{Binding Background_Hex, Converter={StaticResource Hex}}"
+                                 ContentBrush="{Binding Background_Hex, Converter={StaticResource Hex}, ConverterParameter=0.45}"
+                                 Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}">
+                        <nodify:Node.Header>
+                            <DockPanel MinWidth="150">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Node_Chevron}" Command="{Binding Toggle_Collapsed_Command}"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Kind_Name}" FontSize="11" Opacity="0.85" Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}"/>
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" Foreground="{Binding Foreground_Hex, Converter={StaticResource Hex}}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </nodify:Node.Header>
+                        <StackPanel Visibility="{Binding Is_Collapsed, Converter={StaticResource Bool_Vis}, ConverterParameter=Invert}" Margin="0,2">
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Settings" Command="{Binding Toggle_Settings_Command}"
+                                        Background="{Binding Show_Settings, Converter={StaticResource Highlight}}">
+                                    <Path Data="{StaticResource Config_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                </Button>
+                                <Button Style="{StaticResource Node_Icon_Button}" ToolTip="Open Graph Window" Command="{Binding Open_Graph_Command}"
+                                        Background="{Binding Window.Is_Open, Converter={StaticResource Highlight}}">
+                                    <Path Data="{StaticResource YT_Graph_ICON}" Fill="{Binding Foreground_Hex, Converter={StaticResource Hex}}" Stretch="Uniform"/>
+                                </Button>
+                                <TextBlock Text="Open graph" Style="{StaticResource Node_Label}"/>
+                            </StackPanel>
+                            <Grid Visibility="{Binding Show_Settings, Converter={StaticResource Bool_Vis}}" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Name" Style="{StaticResource Node_Label}"/>
+                                <TextBox Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Title, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                                <TextBlock Grid.Row="1" Text="Units" Style="{StaticResource Node_Label}"/>
+                                <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Units, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                                <TextBlock Grid.Row="2" Text="Input 1" Style="{StaticResource Node_Label}"/>
+                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Inputs[0].Name, UpdateSourceTrigger=LostFocus}" Style="{StaticResource Node_TextBox}"/>
+                                <colorpicker:PortableColorPicker Grid.Row="2" Grid.Column="2" Width="34" Height="18" Margin="4,0,0,0" SelectedColor="{Binding Settings[0].Color, Mode=TwoWay}"/>
+                                <TextBlock Grid.Row="3" Text="Buckets" Style="{StaticResource Node_Label}" Visibility="{Binding Is_Histogram, Converter={StaticResource Bool_Vis}}"/>
+                                <mah:NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding Settings[0].Bucket_Count}" Minimum="1" Interval="10" NumericInputMode="Numbers" FontSize="12" MinHeight="0" Margin="0,1"
+                                                   Visibility="{Binding Is_Histogram, Converter={StaticResource Bool_Vis}}"/>
+                                <TextBlock Grid.Row="4" Text="Input 2" Style="{StaticResource Node_Label}" Visibility="{Binding Has_Two_Inputs, Converter={StaticResource Bool_Vis}}"/>
+                                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Inputs[1].Name, UpdateSourceTrigger=LostFocus, FallbackValue=''}" Style="{StaticResource Node_TextBox}"
+                                         Visibility="{Binding Has_Two_Inputs, Converter={StaticResource Bool_Vis}}"/>
+                                <colorpicker:PortableColorPicker Grid.Row="4" Grid.Column="2" Width="34" Height="18" Margin="4,0,0,0" SelectedColor="{Binding Settings[1].Color, Mode=TwoWay}"
+                                                                 Visibility="{Binding Has_Two_Inputs, Converter={StaticResource Bool_Vis}}"/>
+                                <TextBlock Grid.Row="5" Text="Buckets" Style="{StaticResource Node_Label}" Visibility="{Binding Has_Two_Inputs, Converter={StaticResource Bool_Vis}}"/>
+                                <mah:NumericUpDown Grid.Row="5" Grid.Column="1" Value="{Binding Settings[1].Bucket_Count}" Minimum="1" Interval="10" NumericInputMode="Numbers" FontSize="12" MinHeight="0" Margin="0,1"
+                                                   Visibility="{Binding Has_Two_Inputs, Converter={StaticResource Bool_Vis}}"/>
+                            </Grid>
+                        </StackPanel>
+                    </nodify:Node>
+                </DataTemplate>
+            </nodify:NodifyEditor.Resources>
+        </nodify:NodifyEditor>
+
+        <GridSplitter Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+        <TabControl Grid.Row="4" Grid.Column="2" Margin="2,2,2,2">
+            <TabItem x:Name="Output_Log_Tab" Header="Output Log">
+                <ScrollViewer x:Name="Output_Log_Scroll" HorizontalScrollBarVisibility="Auto">
+                    <ScrollViewer.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Clear" IsCheckable="False" IsChecked="False" Click="Clear_Log_Click"/>
+                            <MenuItem Header="Save" IsCheckable="False" IsChecked="False" Click="Save_Log_Click"/>
+                        </ContextMenu>
+                    </ScrollViewer.ContextMenu>
+                    <ItemsControl  ItemsSource="{Binding Output_Log}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Draw">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="40"/>
+                                <RowDefinition Height="40"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="30"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.Resources>
+                                <Style x:Key="ICON_Button_Style" TargetType="Button">
+                                    <Setter Property="Margin" Value="3,0,3,0"/>
+                                    <Setter Property="Height" Value="35"/>
+                                    <Setter Property="Width" Value="35"/>
+                                    <Setter Property="BorderThickness" Value="1"/>
+                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                </Style>
+                                <Style TargetType="Label">
+                                    <Setter Property="Padding" Value="0,0,0,0"/>
+                                    <Setter Property="Margin" Value="0,-2,0,0"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="FontSize" Value="19"/>
+                                </Style>
+                                <Style TargetType="ComboBox" BasedOn="{StaticResource MahApps.Styles.ComboBox}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Padding" Value="0,0,0,0"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Setter Property="MinHeight" Value="0"/>
+                                </Style>
+                            </Grid.Resources>
+                            <Button Grid.Column="0" Style="{StaticResource ICON_Button_Style}" ToolTip="Write" Click="Draw_Mode_Select_Pen_Click">
+                                <StackPanel>
+                                    <Image Source="/NX-StarWave/Assets/Draw_Mode_ICONs/PEN_ICON.png"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="1" Style="{StaticResource ICON_Button_Style}" ToolTip="Highlight" Click="Draw_Mode_Select_Highlighter_Click">
+                                <StackPanel>
+                                    <Image Source="/NX-StarWave/Assets/Draw_Mode_ICONs/MARKER_ICON.png"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource ICON_Button_Style}" ToolTip="Erase" Click="Draw_Mode_Select_Eraser_Click">
+                                <StackPanel>
+                                    <Image Source="/NX-StarWave/Assets/Draw_Mode_ICONs/ERASER_ICON.png"/>
+                                </StackPanel>
+                            </Button>
+                            <TextBox x:Name="Draw_Mode_InkStroke_Size_Value" Grid.Row="0" Grid.Column="3" Text="2" TextAlignment="Left" VerticalContentAlignment="Center" FontSize="22" Margin="2,2,0,2" Padding="0" MouseWheel="Draw_Mode_InkCanvas_Size_TextBox_MouseWheel"/>
+                            <Grid Grid.Row="0" Grid.Column="4" Margin="0,2,0,2">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <RepeatButton Grid.Row="0" Style="{StaticResource MahApps.Styles.Button.Flat}" Padding="0" FontFamily="Marlett" Click="Draw_Mode_Tool_Tip_SizeUp_Click">5</RepeatButton>
+                                <RepeatButton Grid.Row="1" Style="{StaticResource MahApps.Styles.Button.Flat}" Padding="0" FontFamily="Marlett" Click="Draw_Mode_Tool_Tip_SizeDown_Click">6</RepeatButton>
+                            </Grid>
+                            <Label Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="1" Content="Draw Mode: "/>
+                            <mah:ToggleSwitch x:Name="Draw_Mode_Toggle_Button" Grid.Column="2" Grid.ColumnSpan="3" Grid.Row="1" IsOn="False" OffContent="OFF" OnContent="ON" Toggled="Draw_Mode_Toggled"/>
+                        </Grid>
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="20"/>
+                                <ColumnDefinition Width="90"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="40"/>
+                                <RowDefinition Height="40"/>
+                            </Grid.RowDefinitions>
+                            <Grid.Resources>
+                                <Style x:Key="Color_Button_Style" TargetType="Button" BasedOn="{StaticResource MahApps.Styles.Button.MetroSquare}">
+                                    <Setter Property="Margin" Value="3,0,3,0"/>
+                                    <Setter Property="Height" Value="35"/>
+                                    <Setter Property="Width" Value="35"/>
+                                    <Setter Property="BorderThickness" Value="1"/>
+                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                </Style>
+                                <Style TargetType="Label">
+                                    <Setter Property="Padding" Value="0,0,0,0"/>
+                                    <Setter Property="Margin" Value="0,0,0,0"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="FontSize" Value="16"/>
+                                </Style>
+                                <Style TargetType="TextBox" BasedOn="{StaticResource MahApps.Styles.TextBox}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                    <Setter Property="MinHeight" Value="0"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0,0,0,0"/>
+                                </Style>
+                                <Style TargetType="ComboBox" BasedOn="{StaticResource MahApps.Styles.ComboBox}">
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="MinHeight" Value="0"/>
+                                    <Setter Property="FontSize" Value="12"/>
+                                </Style>
+                            </Grid.Resources>
+                            <Label Grid.Row="0" Grid.Column="1" Content="Predefined: " HorizontalAlignment="Right"/>
+                            <Button Grid.Column="2" Grid.Row="0" Background="Red" Style="{StaticResource Color_Button_Style}" Click="Draw_Mode_Set_Predefined_Color_Red_Click"/>
+                            <Button Grid.Column="3" Grid.Row="0" Background="Lime" Style="{StaticResource Color_Button_Style}" Click="Draw_Mode_Set_Predefined_Color_Green_Click"/>
+                            <Button Grid.Column="4" Grid.Row="0" Background="Blue" Style="{StaticResource Color_Button_Style}" Click="Draw_Mode_Set_Predefined_Color_Blue_Click"/>
+                            <Button Grid.Column="5" Grid.Row="0" Background="DodgerBlue" Style="{StaticResource Color_Button_Style}" Click="Draw_Mode_Set_Predefined_Color_DogerBlue_Click"/>
+                            <Button Grid.Column="6" Grid.Row="0" Background="Yellow" Style="{StaticResource Color_Button_Style}" Click="Draw_Mode_Set_Predefined_Color_Yellow_Click"/>
+                            <Button Grid.Column="7" Grid.Row="0" Background="DeepPink" Style="{StaticResource Color_Button_Style}" Click="Draw_Mode_Set_Predefined_Color_DeepPink_Click"/>
+                            <Label Grid.Row="1" Grid.Column="1" Content="Custom: " HorizontalAlignment="Right"/>
+                            <colorpicker:PortableColorPicker Grid.Row="1" Grid.Column="2" x:Name="DrawMode_Custom_Color" SelectedColor="{Binding Draw_Mode_Custom_Selected_Color, Mode=TwoWay}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            <StackPanel Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="5" Orientation="Horizontal">
+                                <Label Content="Image:" FontSize="18" HorizontalAlignment="Right" Margin="20,0,5,0"/>
+                                <Button Content="Save" Width="50" Height="30" Margin="0,0,0,0" Click="Draw_Mode_Save_Canvas_Image_Click"/>
+                                <Button Content="Copy" Width="50" Height="30" Margin="10,0,0,0" Click="Draw_Mode_Copy_Canvas_Image_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+    </Grid>
+</mah:MetroWindow>
