@@ -13,7 +13,7 @@ namespace Axis_Scale_Config
 
         internal string Value_SI_Prefix(double Value, int Round_Value)
         {
-            if (Value == double.NaN || Value == double.PositiveInfinity || Value == double.NegativeInfinity)
+            if (double.IsNaN(Value) || double.IsInfinity(Value))
             {
                 return "NaN ";
             }

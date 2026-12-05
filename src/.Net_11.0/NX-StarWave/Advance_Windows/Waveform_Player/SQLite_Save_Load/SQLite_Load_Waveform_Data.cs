@@ -131,7 +131,7 @@ namespace Waveform_Player
                         CH1_Valid = true;
                         CH1_Start_Time = SQlite_Read_Waveform.GetDouble(5);
                         CH1_Stop_Time = SQlite_Read_Waveform.GetDouble(6);
-                        CH1_XValues = Functions.Linspace(CH1_Start_Time, CH1_Stop_Time, Data_points);
+                        CH1_XValues = Functions.Sample_Times(CH1_Start_Time, CH1_Stop_Time, Data_points);
                         CH1_YValues = SQlite_Read_Waveform.GetString(7).Split(',').Select(double.Parse).ToArray();
                         CH1_Channel_info = SQlite_Read_Waveform.GetString(8);
                     }
@@ -151,7 +151,7 @@ namespace Waveform_Player
                         CH2_Valid = true;
                         CH2_Start_Time = SQlite_Read_Waveform.GetDouble(10);
                         CH2_Stop_Time = SQlite_Read_Waveform.GetDouble(11);
-                        CH2_XValues = Functions.Linspace(CH2_Start_Time, CH2_Stop_Time, Data_points);
+                        CH2_XValues = Functions.Sample_Times(CH2_Start_Time, CH2_Stop_Time, Data_points);
                         CH2_YValues = SQlite_Read_Waveform.GetString(12).Split(',').Select(double.Parse).ToArray();
                         CH2_Channel_info = SQlite_Read_Waveform.GetString(13);
                     }
@@ -171,7 +171,7 @@ namespace Waveform_Player
                         CH3_Valid = true;
                         CH3_Start_Time = SQlite_Read_Waveform.GetDouble(15);
                         CH3_Stop_Time = SQlite_Read_Waveform.GetDouble(16);
-                        CH3_XValues = Functions.Linspace(CH3_Start_Time, CH3_Stop_Time, Data_points);
+                        CH3_XValues = Functions.Sample_Times(CH3_Start_Time, CH3_Stop_Time, Data_points);
                         CH3_YValues = SQlite_Read_Waveform.GetString(17).Split(',').Select(double.Parse).ToArray();
                         CH3_Channel_info = SQlite_Read_Waveform.GetString(18);
                     }
@@ -191,7 +191,7 @@ namespace Waveform_Player
                         CH4_Valid = true;
                         CH4_Start_Time = SQlite_Read_Waveform.GetDouble(20);
                         CH4_Stop_Time = SQlite_Read_Waveform.GetDouble(21);
-                        CH4_XValues = Functions.Linspace(CH4_Start_Time, CH4_Stop_Time, Data_points);
+                        CH4_XValues = Functions.Sample_Times(CH4_Start_Time, CH4_Stop_Time, Data_points);
                         CH4_YValues = SQlite_Read_Waveform.GetString(22).Split(',').Select(double.Parse).ToArray();
                         CH4_Channel_info = SQlite_Read_Waveform.GetString(23);
                     }

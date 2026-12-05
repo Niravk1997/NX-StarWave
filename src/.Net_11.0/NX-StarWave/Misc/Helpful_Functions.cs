@@ -66,6 +66,24 @@
             return New_Array;
         }
 
+        /// <summary>
+        /// Sample times of a record stored as Start_Time / Stop_Time / Data_Points, where Stop_Time = Start_Time + N * dt
+        /// (that is how the scope data is captured: Total_Time = NR_PT * XINCR). Linspace(Start, Stop, N) spaces the
+        /// points (Stop - Start) / (N - 1) apart instead, which stretched every reloaded record by N / (N - 1) and made
+        /// period/frequency read 0.2% off on a 500-point record.
+        /// </summary>
+        internal double[] Sample_Times(double Start_Time, double Stop_Time, int Length)
+        {
+            double[] Array = new double[Length];
+            if (Length <= 0) return Array;
+            double Step = (Stop_Time - Start_Time) / Length;
+            for (int i = 0; i < Length; i++)
+            {
+                Array[i] = Start_Time + Step * i;
+            }
+            return Array;
+        }
+
         internal double[] Linspace(double Start_Value, double Stop_Value, int Length)
         {
             double Step = (Stop_Value - Start_Value) / (Length - 1.00);
