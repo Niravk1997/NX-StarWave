@@ -23,8 +23,8 @@ namespace Auto_Measurements
 
         public Top_Base_Method Top_Base { get; set; } = Top_Base_Method.Histogram;
 
-        /// <summary>Statistics tables: add every cycle of a timing measurement (scope style) instead of one value per record.</summary>
-        public bool Statistics_Per_Cycle { get; set; } = true;
+        /// <summary>Statistics tables: add every cycle of a timing measurement (scope style) instead of one value per record. Off by default.</summary>
+        public bool Statistics_Per_Cycle { get; set; } = false;
 
         public Measurement_Settings Clone() => (Measurement_Settings)MemberwiseClone();
 
