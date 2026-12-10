@@ -1,4 +1,5 @@
 using FFT_Shared;
+using Graph_Shared;
 using AvalonDock;
 using Axis_Scale_Config;
 using MahApps.Metro.Controls;

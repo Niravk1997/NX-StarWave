@@ -2,6 +2,7 @@
 using Axis_Scale_Config;
 using MahApps.Metro.Controls;
 using NX_StarWave.Misc;
+using NX_StarWave.Signal_Processing;
 using NX_StarWave.Waveform_Model_Classes;
 using System;
 using System.Collections.Concurrent;
@@ -16,6 +17,7 @@ namespace YT
 
         //Waveform Curve
         private ScottPlot.Plottable.SignalPlotXY Waveform_Curve;
+        private Graph_Shared.Waveform_View Waveform_Display;
 
         //Waveform Curve Initial X,Y Array
         private double[] X_Waveform_Values = new double[500];
@@ -69,6 +71,7 @@ namespace YT
             Waveform_Curve = Graph.Plot.AddSignalXY(X_Waveform_Values, Y_Waveform_Values, color: System.Drawing.ColorTranslator.FromHtml(Color), label: Label);
             Waveform_Curve.MarkerSize = 1;
             Waveform_Curve.MaxRenderIndex = 0;
+            Waveform_Display = new Graph_Shared.Waveform_View(Graph, Waveform_Curve);
             Graph.Plot.XAxis.Label("Time (s)");
             Graph.Plot.YAxis.Label(Y_Axis_label);
             Axis_Scale_Config.Y_Axis_Units = Units;
@@ -94,29 +97,22 @@ namespace YT
                     {
                         (Total_Time, Start_Time, Stop_Time, Channel_Info) = (CH.Total_Time, CH.Start_Time, CH.Stop_Time, CH.Channel_Info);
 
-                        if (Data_Points == CH.Data_Points)
-                        {
-                            System.Array.Copy(CH.X_Data, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(CH.Y_Data, Y_Waveform_Values, Data_Points);
-                        }
-                        else
-                        {
-                            Data_Points = CH.Data_Points;
-                            X_Waveform_Values = new double[Data_Points];
-                            Y_Waveform_Values = new double[Data_Points];
-                            System.Array.Copy(CH.X_Data, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(CH.Y_Data, Y_Waveform_Values, Data_Points);
-                        }
+                        // The record's own arrays are used as they are (shared read-only with the other windows; they used
+                        // to be copied into this window's arrays, which the graph could be drawing at the same time)
+                        Data_Points = Math.Min(CH.Data_Points, Math.Min(CH.X_Data.Length, CH.Y_Data.Length));
+                        X_Waveform_Values = CH.X_Data;
+                        Y_Waveform_Values = CH.Y_Data;
 
                         if (Waveform_Average_IsEnabled)
                         {
-                            Waveform_Average.Add_Waveform_to_Waveform_2D_Array(X_Waveform_Values, Y_Waveform_Values, Data_Points, Waveform_Average_Value);
-                            (double[] X_Average_Waveform, double[] Y_Average_Waveform) = Waveform_Average.Averaged_Waveform();
-                            System.Array.Copy(X_Average_Waveform, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(Y_Average_Waveform, Y_Waveform_Values, Data_Points);
+                            Y_Waveform_Values = Waveform_Average.Add(X_Waveform_Values, Y_Waveform_Values, Data_Points, Waveform_Average_Value);
+                        }
+                        else if (Waveform_Average.Count > 0)
+                        {
+                            Waveform_Average.Release();
                         }
 
-                        if (Apply_Interpolation)
+                        if (Apply_Interpolation && Data_Points <= Graph_Shared.Spectrum_View.Interpolation_Limit)
                         {
                             Apply_Selected_Interploation_Data();
                         }
@@ -169,11 +165,13 @@ namespace YT
 
         private void Waveform_Measurements_Updater()
         {
-            Waveform_Mean = Waveform_Measurements.Mean(Y_Waveform_Values);
-            Waveform_MAX = Waveform_Measurements.Maximum(Y_Waveform_Values);
-            Waveform_MIN = Waveform_Measurements.Minimum(Y_Waveform_Values);
-            Waveform_PKPK = Waveform_Measurements.Peak_Peak(Waveform_MAX, Waveform_MIN);
-            Waveform_RMS = Waveform_Measurements.RMS(Y_Waveform_Values);
+            // One pass (in parallel for long records) instead of one pass per measurement
+            var stats = Waveform_Statistics.Compute(Y_Waveform_Values, 0, Data_Points);
+            Waveform_Mean = stats.Mean;
+            Waveform_MAX = stats.Max;
+            Waveform_MIN = stats.Min;
+            Waveform_PKPK = stats.Pk_Pk;
+            Waveform_RMS = stats.RMS;
 
             if (Vertical_Markers_Enable == false)
             {
@@ -184,10 +182,8 @@ namespace YT
 
         private void Graph_Render()
         {
-            Waveform_Curve.MaxRenderIndex = 0;
-            Waveform_Curve.Xs = X_Waveform_Values;
-            Waveform_Curve.Ys = Y_Waveform_Values;
-            Waveform_Curve.MaxRenderIndex = Data_Points - 1;
+            // Above 1M points: min/max envelope of the visible time range, redone on zoom
+            Waveform_Display.Show(X_Waveform_Values, Y_Waveform_Values, Data_Points, Auto_Axis_Enable.IsChecked);
 
             if (Persistence_Waveform_Process_Ready)
             {
@@ -202,10 +198,7 @@ namespace YT
 
             if (Zoom_Control_Window_IsEnabled)
             {
-                Zoom_Waveform_Curve.MaxRenderIndex = 0;
-                Zoom_Waveform_Curve.Xs = X_Waveform_Values;
-                Zoom_Waveform_Curve.Ys = Y_Waveform_Values;
-                Zoom_Waveform_Curve.MaxRenderIndex = Data_Points - 1;
+                Zoom_View?.Show(X_Waveform_Values, Y_Waveform_Values, Data_Points, true);
 
                 Zoom_Control_Plot.Plot.AxisAuto();
                 Zoom_Control_Plot.Refresh();

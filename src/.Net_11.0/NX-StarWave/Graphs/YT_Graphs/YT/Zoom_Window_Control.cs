@@ -45,6 +45,7 @@ namespace YT
             Zoom_Control_Window.Height = new GridLength(0);
             Zoom_Window = null;
             Zoom_Waveform_Curve = null;
+            Zoom_View = null;
             Zoom_Control_Plot = null;
         }
 
@@ -102,7 +103,12 @@ namespace YT
         {
             Zoom_Waveform_Curve = Zoom_Control_Plot.Plot.AddSignalXY(X_Waveform_Values, Y_Waveform_Values, color: Waveform_Curve.Color, label: null);
             Zoom_Waveform_Curve.MarkerSize = 0;
+            Zoom_View = new Graph_Shared.Waveform_View(Zoom_Control_Plot, Zoom_Waveform_Curve, follow_Zoom: false);
+            Zoom_View.Show(X_Waveform_Values, Y_Waveform_Values, Data_Points, true);
         }
+
+        // Overview curve (whole record, envelope above 1M points)
+        private Graph_Shared.Waveform_View Zoom_View;
 
         private void Enable_Zoom_Window_Control_Click(object sender, RoutedEventArgs e)
         {

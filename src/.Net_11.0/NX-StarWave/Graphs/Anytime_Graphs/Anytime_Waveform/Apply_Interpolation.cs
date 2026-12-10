@@ -16,6 +16,11 @@ namespace Anytime_Waveform
         private void Apply_Selected_Interploation_Data_Click(object sender, RoutedEventArgs e)
         {
             int Interpolation_Resample_Factor_Local = Interpolation_Resample_Factor;
+            if ((long)Data_Points * Interpolation_Resample_Factor_Local > 1L << 26)
+            {
+                Insert_Log("Interpolation skipped: " + Data_Points.ToString("N0") + " points x" + Interpolation_Resample_Factor_Local + " would need gigabytes; the display already shows every sample's min/max.", 2);
+                return;
+            }
             (X_Waveform_Values, Y_Waveform_Values) = Interpolation.Interpolation_Results(X_Waveform_Values, Y_Waveform_Values, Interpolation_Resample_Factor_Local, Start_Time, Stop_Time, (int)Data_Points);
             Data_Points = (int)(Interpolation_Resample_Factor_Local * Data_Points);
 

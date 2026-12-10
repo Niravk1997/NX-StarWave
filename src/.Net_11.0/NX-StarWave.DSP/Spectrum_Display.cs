@@ -28,7 +28,7 @@ namespace NX_StarWave.Signal_Processing
         }
 
         // First index with x[i] >= v (count if none)
-        private static int Lower_Bound(double[] x, int count, double v)
+        public static int Lower_Bound(double[] x, int count, double v)
         {
             int lo = 0, hi = count;
             while (lo < hi)

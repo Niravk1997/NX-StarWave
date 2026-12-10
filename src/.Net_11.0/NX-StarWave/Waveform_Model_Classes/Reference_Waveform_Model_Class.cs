@@ -4,7 +4,10 @@
     {
         public Reference_Waveform(double[] Waveform_Y_Data, int Data_Points, double Total_Time, double Start_Time, double Stop_Time, string Channel_Info, string Waveform_Color)
         {
-            this.Waveform_Y_Data = Waveform_Y_Data;
+            // A snapshot: the caller's array is the live record (or an averaging buffer) and keeps changing
+            int count = System.Math.Max(0, System.Math.Min(Data_Points, Waveform_Y_Data?.Length ?? 0));
+            this.Waveform_Y_Data = new double[count];
+            if (count > 0) System.Array.Copy(Waveform_Y_Data, this.Waveform_Y_Data, count);
             this.Data_Points = Data_Points;
             this.Total_Time = Total_Time;
             this.Start_Time = Start_Time;

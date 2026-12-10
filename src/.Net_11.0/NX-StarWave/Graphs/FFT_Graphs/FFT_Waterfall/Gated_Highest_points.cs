@@ -272,31 +272,8 @@ namespace FFT_Waterfall
         {
             double Gated_Start_Value = this.Gated_HighestPoints_Start_Value;
             double Gated_Stop_Value = this.Gated_HighestPoints_Stop_Value;
-
-            int Gated_Start_Index = 0;
-            int Gated_Stop_Index = 0;
-            bool Gated_Start_Value_Found = false;
-            bool Gated_Stop_Value_Found = false;
-            for (int i = 0; i < Data_Points; i++)
-            {
-                if (Gated_Start_Value_Found != true)
-                {
-                    if (X_Waveform_Values[i] >= Gated_Start_Value)
-                    {
-                        Gated_Start_Index = i;
-                        Gated_Start_Value_Found = true;
-                    }
-                }
-                if (Gated_Stop_Value_Found != true)
-                {
-                    if (X_Waveform_Values[i] >= Gated_Stop_Value)
-                    {
-                        Gated_Stop_Index = i - 1;
-                        Gated_Stop_Value_Found = true;
-                        break;
-                    }
-                }
-            }
+            // Binary search on the ascending axis (was a scan from the first sample)
+            var (Gated_Start_Value_Found, Gated_Stop_Value_Found, Gated_Start_Index, Gated_Stop_Index) = Graph_Shared.Gate.Find(X_Waveform_Values, Data_Points, Gated_Start_Value, Gated_Stop_Value);
 
             if (Gated_Start_Value_Found & Gated_Stop_Value_Found)
             {

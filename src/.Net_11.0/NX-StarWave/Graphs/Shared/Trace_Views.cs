@@ -2,7 +2,7 @@ using NX_StarWave.Signal_Processing;
 using ScottPlot.Plottable;
 using System;
 
-namespace FFT_Shared
+namespace Graph_Shared
 {
     /// <summary>
     /// Puts a spectrum on a ScottPlot graph. Up to Direct_Limit bins the arrays are drawn as they are (as before).
@@ -142,11 +142,14 @@ namespace FFT_Shared
 
         public bool Is_Decimated { get; private set; }
 
-        public Waveform_View(ScottPlot.WpfPlot graph, SignalPlotXY plot)
+        private readonly bool Follow_Zoom;
+
+        public Waveform_View(ScottPlot.WpfPlot graph, SignalPlotXY plot, bool follow_Zoom = true)
         {
             Graph = graph;
             Plot = plot;
-            Graph.AxesChanged += On_Axes_Changed;
+            Follow_Zoom = follow_Zoom;
+            if (follow_Zoom) Graph.AxesChanged += On_Axes_Changed;
         }
 
         /// <summary>Shows x/y (count points); with a window, y times the window from window_First on.</summary>
@@ -168,7 +171,7 @@ namespace FFT_Shared
                 return;
             }
             Is_Decimated = true;
-            if (whole_Range) Decimate(double.NaN, double.NaN);
+            if (whole_Range || !Follow_Zoom) Decimate(double.NaN, double.NaN);
             else
             {
                 var limits = Graph.Plot.GetAxisLimits();
@@ -176,11 +179,23 @@ namespace FFT_Shared
             }
         }
 
+        /// <summary>Envelope of the whole record into new arrays (for persistence layers that outlive the record).</summary>
+        public static (double[] x, double[] y) Snapshot(double[] x, double[] y, int count)
+        {
+            count = Math.Min(count, Math.Min(x.Length, y.Length));
+            var ox = new double[2 * Groups + 2];
+            var oy = new double[2 * Groups + 2];
+            int n = Spectrum_Display.Envelope(x, y, 0, count - 1, Groups, ox, oy);
+            Array.Resize(ref ox, n);
+            Array.Resize(ref oy, n);
+            return (ox, oy);
+        }
+
         public void Release()
         {
             Full_X = Full_Y = null;
             Window = null;
-            Graph.AxesChanged -= On_Axes_Changed;
+            if (Follow_Zoom) Graph.AxesChanged -= On_Axes_Changed;
         }
 
         private void Decimate(double x_Min, double x_Max)

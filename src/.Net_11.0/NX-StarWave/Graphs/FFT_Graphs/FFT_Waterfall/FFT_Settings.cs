@@ -1,4 +1,5 @@
 ﻿using FFT_Shared;
+using Graph_Shared;
 using MahApps.Metro.Controls;
 using NX_StarWave.Signal_Processing;
 using NX_StarWave.Waveform_Model_Classes;

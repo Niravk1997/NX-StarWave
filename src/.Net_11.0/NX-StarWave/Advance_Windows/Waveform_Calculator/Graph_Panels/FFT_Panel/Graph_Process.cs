@@ -9,7 +9,7 @@ namespace FFT_Panel
         private ScottPlot.Plottable.SignalPlotXY Expression_Phase;
 
         // Draws the spectrum (decimated for the visible range above 1M bins)
-        private FFT_Shared.Spectrum_View FFT_View;
+        private Graph_Shared.Spectrum_View FFT_View;
 
         private void FFT_Plot_Initialize()
         {
@@ -51,7 +51,7 @@ namespace FFT_Panel
                     Graph.Plot.YAxis2.Label("Phase (Radians)");
                 }
             }
-            FFT_View = new FFT_Shared.Spectrum_View(Graph, Expression_FFT, Expression_Phase);
+            FFT_View = new Graph_Shared.Spectrum_View(Graph, Expression_FFT, Expression_Phase);
             Initialize_Error_Annotation();
             Graph.Refresh();
         }

@@ -127,56 +127,56 @@ namespace YT
             }
         }
 
+        // Last 10 records, newest first ([0] is the live record). Moving a record down a level only moves references:
+        // the old code copied all ten records (twenty arrays) on every acquisition. Records over 1M points keep their
+        // min/max envelope (8k points) instead of a full copy, so ten of them don't hold gigabytes.
+        private readonly (double[] X, double[] Y, int Count)[] Persistence_Layers = new (double[] X, double[] Y, int Count)[10];
+
         private void Process_Persistence_Waveform_Data()
         {
-            if (Data_Points == Recorded_DataPoints & Total_Time == Recorded_Total_Time)
-            {
-                Array_Level_Down();
-            }
-            else
+            if (Data_Points != Recorded_DataPoints || Total_Time != Recorded_Total_Time)
             {
                 Recorded_DataPoints = Data_Points;
                 Recorded_Total_Time = Total_Time;
-                Initialize_Intensities_Array(Data_Points);
-                Array_Level_Down();
+                Array.Clear(Persistence_Layers);
+            }
+            var recycled = Persistence_Layers[^1];
+            for (int i = Persistence_Layers.Length - 1; i > 0; i--) Persistence_Layers[i] = Persistence_Layers[i - 1];
+
+            int n = Math.Min(Data_Points, Math.Min(X_Waveform_Values.Length, Y_Waveform_Values.Length));
+            if (n <= Graph_Shared.Spectrum_View.Direct_Limit)
+            {
+                double[] x = recycled.X != null && recycled.X.Length == n ? recycled.X : new double[n];
+                double[] y = recycled.Y != null && recycled.Y.Length == n ? recycled.Y : new double[n];
+                Array.Copy(X_Waveform_Values, x, n);
+                Array.Copy(Y_Waveform_Values, y, n);
+                Persistence_Layers[0] = (x, y, n);
+            }
+            else
+            {
+                var (x, y) = Graph_Shared.Waveform_View.Snapshot(X_Waveform_Values, Y_Waveform_Values, n);
+                Persistence_Layers[0] = (x, y, x.Length);
             }
         }
 
         public void Initialize_Intensities_Array(int N_Samples)
         {
-            Persistence_1_Plot_X = new double[N_Samples];
-            Persistence_1_Plot_Y = new double[N_Samples];
-
-            Persistence_2_Plot_X = new double[N_Samples];
-            Persistence_2_Plot_Y = new double[N_Samples];
-
-            Persistence_3_Plot_X = new double[N_Samples];
-            Persistence_3_Plot_Y = new double[N_Samples];
-
-            Persistence_4_Plot_X = new double[N_Samples];
-            Persistence_4_Plot_Y = new double[N_Samples];
-
-            Persistence_5_Plot_X = new double[N_Samples];
-            Persistence_5_Plot_Y = new double[N_Samples];
-
-            Persistence_6_Plot_X = new double[N_Samples];
-            Persistence_6_Plot_Y = new double[N_Samples];
-
-            Persistence_7_Plot_X = new double[N_Samples];
-            Persistence_7_Plot_Y = new double[N_Samples];
-
-            Persistence_8_Plot_X = new double[N_Samples];
-            Persistence_8_Plot_Y = new double[N_Samples];
-
-            Persistence_9_Plot_X = new double[N_Samples];
-            Persistence_9_Plot_Y = new double[N_Samples];
-
-            Persistence_10_Plot_X = new double[N_Samples];
-            Persistence_10_Plot_Y = new double[N_Samples];
+            Array.Clear(Persistence_Layers);
+            Persistence_1_Plot_X = new double[N_Samples]; Persistence_1_Plot_Y = new double[N_Samples];
+            Persistence_2_Plot_X = new double[N_Samples]; Persistence_2_Plot_Y = new double[N_Samples];
+            Persistence_3_Plot_X = new double[N_Samples]; Persistence_3_Plot_Y = new double[N_Samples];
+            Persistence_4_Plot_X = new double[N_Samples]; Persistence_4_Plot_Y = new double[N_Samples];
+            Persistence_5_Plot_X = new double[N_Samples]; Persistence_5_Plot_Y = new double[N_Samples];
+            Persistence_6_Plot_X = new double[N_Samples]; Persistence_6_Plot_Y = new double[N_Samples];
+            Persistence_7_Plot_X = new double[N_Samples]; Persistence_7_Plot_Y = new double[N_Samples];
+            Persistence_8_Plot_X = new double[N_Samples]; Persistence_8_Plot_Y = new double[N_Samples];
+            Persistence_9_Plot_X = new double[N_Samples]; Persistence_9_Plot_Y = new double[N_Samples];
+            Persistence_10_Plot_X = new double[N_Samples]; Persistence_10_Plot_Y = new double[N_Samples];
         }
 
         public void Null_Intensities_Array()
         {
+            Array.Clear(Persistence_Layers);
             Persistence_1_Plot_X = null;
             Persistence_1_Plot_Y = null;
 
@@ -250,164 +250,21 @@ namespace YT
 
         private void Update_Visible_Persistence_Waveforms()
         {
-            if (Visible_Persistence_Waveforms >= 2)
+            var plots = new[] { Persistence_2_Plot, Persistence_3_Plot, Persistence_4_Plot, Persistence_5_Plot, Persistence_6_Plot,
+                Persistence_7_Plot, Persistence_8_Plot, Persistence_9_Plot, Persistence_10_Plot };
+            var live = Persistence_Layers[0];
+            for (int k = 0; k < plots.Length; k++)
             {
-                Persistence_2_Plot.MaxRenderIndex = 0;
-                Persistence_2_Plot.Xs = Persistence_2_Plot_X;
-                Persistence_2_Plot.Ys = Persistence_2_Plot_Y;
-                Persistence_2_Plot.MaxRenderIndex = Data_Points - 1;
+                var plot = plots[k];
+                if (plot == null || k + 2 > Visible_Persistence_Waveforms) continue;
+                var layer = Persistence_Layers[k + 1];
+                if (layer.X == null) layer = live; // not filled yet: hidden under the live trace
+                if (layer.X == null) continue;
+                plot.MaxRenderIndex = 0;
+                plot.Xs = layer.X;
+                plot.Ys = layer.Y;
+                plot.MaxRenderIndex = Math.Max(0, layer.Count - 1);
             }
-            if (Visible_Persistence_Waveforms >= 3)
-            {
-                Persistence_3_Plot.MaxRenderIndex = 0;
-                Persistence_3_Plot.Xs = Persistence_3_Plot_X;
-                Persistence_3_Plot.Ys = Persistence_3_Plot_Y;
-                Persistence_3_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 4)
-            {
-                Persistence_4_Plot.MaxRenderIndex = 0;
-                Persistence_4_Plot.Xs = Persistence_4_Plot_X;
-                Persistence_4_Plot.Ys = Persistence_4_Plot_Y;
-                Persistence_4_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 5)
-            {
-                Persistence_5_Plot.MaxRenderIndex = 0;
-                Persistence_5_Plot.Xs = Persistence_5_Plot_X;
-                Persistence_5_Plot.Ys = Persistence_5_Plot_Y;
-                Persistence_5_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 6)
-            {
-                Persistence_6_Plot.MaxRenderIndex = 0;
-                Persistence_6_Plot.Xs = Persistence_6_Plot_X;
-                Persistence_6_Plot.Ys = Persistence_6_Plot_Y;
-                Persistence_6_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 7)
-            {
-                Persistence_7_Plot.MaxRenderIndex = 0;
-                Persistence_7_Plot.Xs = Persistence_7_Plot_X;
-                Persistence_7_Plot.Ys = Persistence_7_Plot_Y;
-                Persistence_7_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 8)
-            {
-                Persistence_8_Plot.MaxRenderIndex = 0;
-                Persistence_8_Plot.Xs = Persistence_8_Plot_X;
-                Persistence_8_Plot.Ys = Persistence_8_Plot_Y;
-                Persistence_8_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 9)
-            {
-                Persistence_9_Plot.MaxRenderIndex = 0;
-                Persistence_9_Plot.Xs = Persistence_9_Plot_X;
-                Persistence_9_Plot.Ys = Persistence_9_Plot_Y;
-                Persistence_9_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-            if (Visible_Persistence_Waveforms >= 10)
-            {
-                Persistence_10_Plot.MaxRenderIndex = 0;
-                Persistence_10_Plot.Xs = Persistence_10_Plot_X;
-                Persistence_10_Plot.Ys = Persistence_10_Plot_Y;
-                Persistence_10_Plot.MaxRenderIndex = Data_Points - 1;
-            }
-        }
-
-        private void Array_Level_Down()
-        {
-            if (Visible_Persistence_Waveforms == 10)
-            {
-                Array_Copy(Persistence_9_Plot_X, Persistence_9_Plot_Y, Persistence_10_Plot_X, Persistence_10_Plot_Y, Data_Points);
-                Array_Copy(Persistence_8_Plot_X, Persistence_8_Plot_Y, Persistence_9_Plot_X, Persistence_9_Plot_Y, Data_Points);
-                Array_Copy(Persistence_7_Plot_X, Persistence_7_Plot_Y, Persistence_8_Plot_X, Persistence_8_Plot_Y, Data_Points);
-                Array_Copy(Persistence_6_Plot_X, Persistence_6_Plot_Y, Persistence_7_Plot_X, Persistence_7_Plot_Y, Data_Points);
-                Array_Copy(Persistence_5_Plot_X, Persistence_5_Plot_Y, Persistence_6_Plot_X, Persistence_6_Plot_Y, Data_Points);
-                Array_Copy(Persistence_4_Plot_X, Persistence_4_Plot_Y, Persistence_5_Plot_X, Persistence_5_Plot_Y, Data_Points);
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 9)
-            {
-                Array_Copy(Persistence_8_Plot_X, Persistence_8_Plot_Y, Persistence_9_Plot_X, Persistence_9_Plot_Y, Data_Points);
-                Array_Copy(Persistence_7_Plot_X, Persistence_7_Plot_Y, Persistence_8_Plot_X, Persistence_8_Plot_Y, Data_Points);
-                Array_Copy(Persistence_6_Plot_X, Persistence_6_Plot_Y, Persistence_7_Plot_X, Persistence_7_Plot_Y, Data_Points);
-                Array_Copy(Persistence_5_Plot_X, Persistence_5_Plot_Y, Persistence_6_Plot_X, Persistence_6_Plot_Y, Data_Points);
-                Array_Copy(Persistence_4_Plot_X, Persistence_4_Plot_Y, Persistence_5_Plot_X, Persistence_5_Plot_Y, Data_Points);
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 8)
-            {
-                Array_Copy(Persistence_7_Plot_X, Persistence_7_Plot_Y, Persistence_8_Plot_X, Persistence_8_Plot_Y, Data_Points);
-                Array_Copy(Persistence_6_Plot_X, Persistence_6_Plot_Y, Persistence_7_Plot_X, Persistence_7_Plot_Y, Data_Points);
-                Array_Copy(Persistence_5_Plot_X, Persistence_5_Plot_Y, Persistence_6_Plot_X, Persistence_6_Plot_Y, Data_Points);
-                Array_Copy(Persistence_4_Plot_X, Persistence_4_Plot_Y, Persistence_5_Plot_X, Persistence_5_Plot_Y, Data_Points);
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 7)
-            {
-                Array_Copy(Persistence_6_Plot_X, Persistence_6_Plot_Y, Persistence_7_Plot_X, Persistence_7_Plot_Y, Data_Points);
-                Array_Copy(Persistence_5_Plot_X, Persistence_5_Plot_Y, Persistence_6_Plot_X, Persistence_6_Plot_Y, Data_Points);
-                Array_Copy(Persistence_4_Plot_X, Persistence_4_Plot_Y, Persistence_5_Plot_X, Persistence_5_Plot_Y, Data_Points);
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 6)
-            {
-                Array_Copy(Persistence_5_Plot_X, Persistence_5_Plot_Y, Persistence_6_Plot_X, Persistence_6_Plot_Y, Data_Points);
-                Array_Copy(Persistence_4_Plot_X, Persistence_4_Plot_Y, Persistence_5_Plot_X, Persistence_5_Plot_Y, Data_Points);
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 5)
-            {
-                Array_Copy(Persistence_4_Plot_X, Persistence_4_Plot_Y, Persistence_5_Plot_X, Persistence_5_Plot_Y, Data_Points);
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 4)
-            {
-                Array_Copy(Persistence_3_Plot_X, Persistence_3_Plot_Y, Persistence_4_Plot_X, Persistence_4_Plot_Y, Data_Points);
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 3)
-            {
-                Array_Copy(Persistence_2_Plot_X, Persistence_2_Plot_Y, Persistence_3_Plot_X, Persistence_3_Plot_Y, Data_Points);
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 2)
-            {
-                Array_Copy(Persistence_1_Plot_X, Persistence_1_Plot_Y, Persistence_2_Plot_X, Persistence_2_Plot_Y, Data_Points);
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-            else if (Visible_Persistence_Waveforms == 1)
-            {
-                Array_Copy(X_Waveform_Values, Y_Waveform_Values, Persistence_1_Plot_X, Persistence_1_Plot_Y, Data_Points);
-            }
-        }
-
-        private void Array_Copy(double[] Source_X_Array, double[] Source_Y_Array, double[] Destination_X_Array, double[] Destination_Y_Array, int Size)
-        {
-            Array.Copy(Source_X_Array, Destination_X_Array, Size);
-            Array.Copy(Source_Y_Array, Destination_Y_Array, Size);
         }
 
         private void Remove_Persistence_Waveforms()

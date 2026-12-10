@@ -28,7 +28,7 @@ namespace FFT_Panel
             double[] Phase = r.Phase;
 
             //Apply Interpolation if enabled
-            if (Apply_Interpolation && r.Bins <= FFT_Shared.Spectrum_View.Interpolation_Limit)
+            if (Apply_Interpolation && r.Bins <= Graph_Shared.Spectrum_View.Interpolation_Limit)
             {
                 if (Show_Phase)
                 {
