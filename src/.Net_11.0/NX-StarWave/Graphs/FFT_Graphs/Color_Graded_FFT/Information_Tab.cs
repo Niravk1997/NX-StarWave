@@ -19,6 +19,7 @@ namespace Color_Graded_FFT
             Total_Time_Label.Content = Axis_Scale_Config.Value_SI_Prefix(Total_Time, 4) + "s";
             Data_Points_Label.Content = Data_Points;
             Channel_Info_Label.Content = Channel_Info;
+            Window_Type_Label.Content = Spectrum_Description();
             Magnitude_Max_Label.Content = Axis_Scale_Config.Value_SI_Prefix(FFT_Max, 4) + Y_AXIS_Units;
             Magnitude_Min_Label.Content = Axis_Scale_Config.Value_SI_Prefix(FFT_Min, 4) + Y_AXIS_Units;
         }

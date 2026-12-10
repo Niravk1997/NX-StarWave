@@ -65,12 +65,12 @@ Reworked to behave like an oscilloscope / real-time spectrum analyzer persistenc
 - **Intensity**: logarithmic by default, so rare events stay visible next to the dominant signal; optional fixed clipping in hits.
 - **Scope look**: black screen, dim graticule, "Persistence (Scope)" temperature palette (rare = blue, frequent = red, busiest = white), real Hz / dB axes, optional live trace on top.
 - **Every acquisition counts**: all queued waveforms are drawn into the grid; the screen redraws at most ~30 times per second.
-- **Performance**: new mixed-radix FFT (`Signal_Processing/Mixed_Radix_FFT.cs`, 3-16x faster than MathNet at scope record lengths, and more accurate at 1M points), cached FFT window, no per-frame allocations, and the bitmap is built off the UI thread. A 1M-point frame went from ~1.24 s to ~72 ms (17x).
+- **Performance**: new mixed-radix FFT (`NX-StarWave.DSP/Mixed_Radix_FFT.cs`, 3-16x faster than MathNet at scope record lengths, and more accurate at 1M points), cached FFT window, no per-frame allocations, and the bitmap is built off the UI thread. A 1M-point frame went from ~1.24 s to ~72 ms (17x).
 
 ## Interpolation (sin(x)/x, linear, cubic)
 
 - **Sinc** is now a Kaiser-windowed sinc FIR (32 taps, about 80 dB rejection) applied polyphase, like an oscilloscope's sin(x)/x
-  (`Signal_Processing/Sinc_Resampler.cs`). It passes through every sample, matches band-limited signals to about 1e-4 up to 0.4 cycles/sample,
+  (`NX-StarWave.DSP/Sinc_Resampler.cs`). It passes through every sample, matches band-limited signals to about 1e-4 up to 0.4 cycles/sample,
   doesn't ring at the record ends (mirror extension), and runs in O(N x factor x 32): 130k points x10 takes ~30 ms.
   The old version plotted values computed on one grid against times from another (stretched by N/(N-1), ending one sample late),
   never landed on the real samples, rang at the ends, and was O(N^2 x factor).
@@ -196,6 +196,41 @@ Bugs fixed:
   logged once and retried every second. An exception after the window closed could escape the async poller.
 - Draw mode: typed pen sizes were ignored; a custom highlighter color was opaque instead of see-through.
 - Auto Layout used guessed node sizes; it now uses the real ones.
+
+## FFT library (NX-StarWave.DSP) and scope-style FFT
+
+All FFT math now lives in one class library, `NX-StarWave.DSP` (net11.0, no WPF), used by the FFT, FFT + Waveform,
+FFT Waterfall, Color Graded FFT and Anytime FFT windows and the Waveform Calculator FFT panel. The six copies of window
+generation, FFT, scaling, phase and averaging code (and `Fast_Spectrum`) are gone.
+
+- **`Spectrum_Processor`**: one call per record does what a scope's FFT math channel does: pick the FFT length, window,
+  real FFT, RMS scaling, power averaging or max hold, dB/linear, phase. Buffers, the FFT plan, the window and the
+  frequency axis are reused; results are double-buffered so the graph can draw the previous spectrum while the next one
+  is computed. No buffers are allocated per record.
+- **Scaling** (as on LeCroy / Keysight / R&S scopes): single-sided RMS spectrum, |X| / sum(window), x sqrt(2) above DC,
+  so a 1 Vrms tone reads 1 Vrms / 0 dBV with every window and DC reads its value.
+- **FFT length** (new "FFT Length" menu): whole record (default, as before), zero-pad to the next power of two, or a fixed
+  1k to 4M points. A shorter FFT uses the middle of the record (around the trigger); a longer one zero-pads, which
+  interpolates the spectrum without improving resolution. The information tab shows the length used and the RBW.
+- **Windows**: the existing 12 plus **Flat Top** (5-term, reads a tone between bins to within 0.01 dB). Window menus are
+  built from one list (`FFT_Menus`), with ENBW in the tooltips. RBW = ENBW x fs / samples used.
+- **Averaging** ("FFT Average" menu): Off / RMS average / Max hold. RMS averaging is progressive (plain mean of the
+  first N records, then exponential with weight 1/N), like a scope, using one buffer: the old code kept every one of the
+  last N spectra in 2-D arrays and summed them all every frame (800 MB and 68 ms per frame for 100 averages of a 1M
+  record, now 4 MB and 1 ms). Changing the window, length, count or sample rate restarts the average.
+- **Phase** is now referenced to the trigger (t = 0), as scopes do, instead of to the first sample, so it no longer
+  depends on the horizontal position. Bins below the threshold read 0 as before.
+- **Real FFT**: even lengths are packed into a half-length complex FFT. With the reused buffers, one Hann spectrum of a
+  1M-point record takes 60 ms instead of 726 ms and allocates nothing instead of 116 MB (`NX-StarWave.Tests --bench`).
+- **FFT + Waveform**: the time waveform is double-buffered instead of re-allocated every record; "Show FFT Window Data"
+  shows the samples the FFT actually used.
+- **FFT Waterfall**: the history scrolls with one block move instead of copying two 100-row arrays per record, and is at
+  most 4096 columns wide (each column is the highest bin it covers): a 1M-point record used to need 800 MB of `double?`.
+- Fixed: the Waveform Calculator and Anytime Waveform window lists had a stray "Waveform" entry, so picking "Triangular"
+  gave a rectangular window. "Flat Top" was added to those lists and to the YT window's Anytime FFT list.
+- Tests (`DSP_Tests.cs`): real FFT vs MathNet on 207 lengths, window coefficients vs MathNet, tone amplitude for all 13
+  windows, scalloping, noise power vs ENBW, zero padding and truncation, RBW, averaging, max hold, trigger-referenced
+  phase, double buffering and allocations.
 
 ## Suggested next steps
 

@@ -22,19 +22,13 @@ namespace FFT_Waterfall
         private void Apply_Selected_Interploation_Data()
         {
             int Interpolation_Resample_Factor_Local = Interpolation_Resample_Factor;
-            if (Interpolation_Resample_Factor_PastValue != Interpolation_Resample_Factor_Local)
-            {
-                Interpolation_Resample_Factor_PastValue = Interpolation_Resample_Factor_Local;
-                Initialize_Arrays(((int)Data_Points / 2) * Interpolation_Resample_Factor_Local);
-                FFT_Size_Changed = true;
-            }
+            Interpolation_Resample_Factor_PastValue = Interpolation_Resample_Factor_Local;
             if (Calculate_Phase)
             {
                 double[] X_Local;
-                (X_Local, Phase) = Interpolation.Interpolation_Results(Frequency, Phase, Interpolation_Resample_Factor, Frequency[0], Frequency[((int)Data_Points / 2) - 1], (int)Data_Points / 2);
+                (X_Local, Phase) = Interpolation.Interpolation_Results(Frequency, Phase, Interpolation_Resample_Factor_Local, Frequency[0], Frequency[FFT_Bins - 1], FFT_Bins);
             }
-            (Frequency, Magnitude) = Interpolation.Interpolation_Results(Frequency, Magnitude, Interpolation_Resample_Factor_Local, Frequency[0], Frequency[((int)Data_Points / 2) - 1], (int)Data_Points / 2);
-            FFT_Size = (Data_Points / 2) * Interpolation_Resample_Factor;
+            (Frequency, Magnitude) = Interpolation.Interpolation_Results(Frequency, Magnitude, Interpolation_Resample_Factor_Local, Frequency[0], Frequency[FFT_Bins - 1], FFT_Bins);
         }
 
         private void Enable_Interpolation_Click(object sender, RoutedEventArgs e)

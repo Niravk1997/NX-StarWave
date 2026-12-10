@@ -837,6 +837,7 @@
                                 <ComboBoxItem x:Name="AnytimeFFT_Window_9" Content="Cosine" IsSelected="False"/>
                                 <ComboBoxItem x:Name="AnytimeFFT_Window_10" Content="Cosine Periodic" IsSelected="False"/>
                                 <ComboBoxItem x:Name="AnytimeFFT_Window_11" Content="Triangular" IsSelected="False"/>
+                                <ComboBoxItem x:Name="AnytimeFFT_Window_12" Content="Flat Top" IsSelected="False" ToolTip="Accurate amplitude of tones between bins (wide main lobe)"/>
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
