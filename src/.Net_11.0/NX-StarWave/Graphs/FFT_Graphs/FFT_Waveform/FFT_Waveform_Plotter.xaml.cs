@@ -1,4 +1,5 @@
-﻿using AvalonDock;
+using FFT_Shared;
+using AvalonDock;
 using Axis_Scale_Config;
 using MahApps.Metro.Controls;
 using NX_StarWave.Misc;
@@ -25,13 +26,12 @@ namespace FFT_Waveform
         private ScottPlot.Plottable.SignalPlotXY Phase_Waveform;
 
         //Waveform Curve Initial X,Y Array
+        // The record's own arrays (shared read-only with the other windows: never copied, a 500M-point record is 8 GB)
         private double[] X_Waveform_Values = new double[500];
-        private double[] Y_Waveform_Values = new double[0]; // windowed record ("Show FFT Window Data")
         private double[] True_Y_Waveform_Values = new double[500];
-        private readonly double[][] X_Slots = { new double[0], new double[0] };
-        private readonly double[][] Y_Slots = { new double[0], new double[0] };
-        private readonly double[][] Windowed_Slots = { new double[0], new double[0] };
-        private int Waveform_Slot;
+
+        // Draws the record (min/max envelope above 1M samples, optionally times the FFT window)
+        private Waveform_View Waveform_Display;
 
         private double[] Magnitude = new double[500]; //Magnitude
         private double[] Frequency = new double[500]; //Frequency
@@ -95,9 +95,11 @@ namespace FFT_Waveform
             Phase_Waveform.YAxisIndex = 1;
             Graph.Plot.YAxis2.Ticks(false);
             Phase_Waveform.IsVisible = false;
+            FFT_View = new Spectrum_View(Graph, FFT_Waveform, Phase_Waveform);
 
             Waveform_Curve = Waveform_Graph.Plot.AddSignalXY(X_Waveform_Values, True_Y_Waveform_Values, color: System.Drawing.ColorTranslator.FromHtml(Color), label: Label);
             Waveform_Curve.MaxRenderIndex = 0;
+            Waveform_Display = new Waveform_View(Waveform_Graph, Waveform_Curve);
             Waveform_Graph.Plot.XAxis.Label("Time (s)");
             Waveform_Graph.Plot.YAxis.Label("Voltage (V)");
             Graph.Render();
@@ -123,28 +125,15 @@ namespace FFT_Waveform
                     {
                         (Total_Time, Start_Time, Stop_Time, Channel_Info) = (CH.Total_Time, CH.Start_Time, CH.Stop_Time, CH.Channel_Info);
 
-                        // Two buffer pairs: the graph can keep drawing the previous record while this one is copied
-                        Data_Points = CH.Data_Points;
-                        Waveform_Slot ^= 1;
-                        if (X_Slots[Waveform_Slot].Length != Data_Points)
-                        {
-                            X_Slots[Waveform_Slot] = new double[Data_Points];
-                            Y_Slots[Waveform_Slot] = new double[Data_Points];
-                        }
-                        System.Array.Copy(CH.X_Data, X_Slots[Waveform_Slot], Data_Points);
-                        System.Array.Copy(CH.Y_Data, Y_Slots[Waveform_Slot], Data_Points);
-                        X_Waveform_Values = X_Slots[Waveform_Slot];
-                        True_Y_Waveform_Values = Y_Slots[Waveform_Slot];
+                        Data_Points = Math.Min(CH.Data_Points, Math.Min(CH.X_Data.Length, CH.Y_Data.Length));
+                        X_Waveform_Values = CH.X_Data;
+                        True_Y_Waveform_Values = CH.Y_Data;
                         Interpolation_isDisabled = false;
 
                         Waveform_Measurements_Updater();
                         Compute_Spectrum(CH);
-                        if (!Show_Oscilloscope_Data)
-                        {
-                            Update_Windowed_Waveform();
-                        }
 
-                        if (Apply_Interpolation)
+                        if (Apply_Interpolation && FFT_Bins <= Spectrum_View.Interpolation_Limit)
                         {
                             Apply_Selected_Interploation_Data();
                             FFT_Min_Max_Updater();
@@ -183,39 +172,41 @@ namespace FFT_Waveform
 
         private void Waveform_Measurements_Updater()
         {
-            // One pass for mean, max, min and RMS
-            var y = True_Y_Waveform_Values.AsSpan(0, Data_Points);
-            double sum = 0, sum_sq = 0, max = double.NegativeInfinity, min = double.PositiveInfinity;
-            for (int i = 0; i < y.Length; i++)
+            // One pass for mean, max, min and RMS, in parallel blocks for long records
+            double[] y = True_Y_Waveform_Values;
+            int n = Data_Points;
+            const int Block = 1 << 20;
+            int blocks = Math.Max(1, (n + Block - 1) / Block);
+            var sums = new (double sum, double sum_sq, double max, double min)[blocks];
+            void Pass(int b)
             {
-                double v = y[i];
-                sum += v;
-                sum_sq += v * v;
-                if (v > max) max = v;
-                if (v < min) min = v;
+                int a = b * Block, end = Math.Min(n, a + Block);
+                double sum = 0, sum_sq = 0, max = double.NegativeInfinity, min = double.PositiveInfinity;
+                for (int i = a; i < end; i++)
+                {
+                    double v = y[i];
+                    sum += v;
+                    sum_sq += v * v;
+                    if (v > max) max = v;
+                    if (v < min) min = v;
+                }
+                sums[b] = (sum, sum_sq, max, min);
             }
-            int n = Math.Max(1, y.Length);
-            Wavefrom_Mean = sum / n;
-            Wavefrom_MAX = max;
-            Wavefrom_MIN = min;
-            Wavefrom_PKPK = max - min;
-            Wavefrom_RMS = Math.Sqrt(sum_sq / n);
-        }
-
-        /// <summary>The record as the FFT saw it: windowed samples, zero outside the part the FFT used.</summary>
-        private void Update_Windowed_Waveform()
-        {
-            if (Windowed_Slots[Waveform_Slot].Length != Data_Points) Windowed_Slots[Waveform_Slot] = new double[Data_Points];
-            Y_Waveform_Values = Windowed_Slots[Waveform_Slot];
-            var r = Last_Spectrum;
-            var w = Spectrum.Window?.Values;
-            int first = r.First_Sample, used = r.Samples_Used;
-            System.Array.Clear(Y_Waveform_Values);
-            for (int i = 0; i < used; i++)
+            if (blocks == 1) Pass(0);
+            else System.Threading.Tasks.Parallel.For(0, blocks, Pass);
+            double total = 0, total_sq = 0, all_max = double.NegativeInfinity, all_min = double.PositiveInfinity;
+            foreach (var t in sums)
             {
-                double v = True_Y_Waveform_Values[first + i];
-                Y_Waveform_Values[first + i] = w == null ? v : v * w[i];
+                total += t.sum; total_sq += t.sum_sq;
+                if (t.max > all_max) all_max = t.max;
+                if (t.min < all_min) all_min = t.min;
             }
+            int count = Math.Max(1, n);
+            Wavefrom_Mean = total / count;
+            Wavefrom_MAX = all_max;
+            Wavefrom_MIN = all_min;
+            Wavefrom_PKPK = all_max - all_min;
+            Wavefrom_RMS = Math.Sqrt(total_sq / count);
         }
 
         private void FFT_Min_Max_Updater()
@@ -226,21 +217,11 @@ namespace FFT_Waveform
 
         private void Graph_Render()
         {
-            FFT_Waveform.MaxRenderIndex = 0;
-            FFT_Waveform.Xs = Frequency;
-            FFT_Waveform.Ys = Magnitude;
-            FFT_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            Waveform_Curve.MaxRenderIndex = 0;
-            Waveform_Curve.Xs = X_Waveform_Values;
-            Waveform_Curve.Ys = Show_Oscilloscope_Data || Y_Waveform_Values.Length != X_Waveform_Values.Length ? True_Y_Waveform_Values : Y_Waveform_Values;
-            Waveform_Curve.MaxRenderIndex = X_Waveform_Values.Length - 1;
-            if (Calculate_Phase)
-            {
-                Phase_Waveform.MaxRenderIndex = 0;
-                Phase_Waveform.Xs = Frequency;
-                Phase_Waveform.Ys = Phase;
-                Phase_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            }
+            FFT_View.Show(Frequency, Magnitude, Calculate_Phase ? Phase : null, Auto_Axis_Enable.IsChecked);
+            // "Show FFT Window Data": the samples the FFT used, times the window (zero elsewhere)
+            bool windowed = !Show_Oscilloscope_Data && Last_Spectrum != null && Spectrum.Window != null;
+            Waveform_Display.Show(X_Waveform_Values, True_Y_Waveform_Values, Data_Points, Waveform_Auto_Axis,
+                windowed ? Spectrum.Window : null, windowed ? Last_Spectrum.First_Sample : 0);
             Information_Tab_Updater();
             if (Show_Peak_Feature)
             {

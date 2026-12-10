@@ -11,6 +11,8 @@ namespace FFT_Waterfall
             {
                 Waveform_Data_Queue.Dispose();
                 Waveform_Data_Process.Dispose();
+                FFT_View?.Release();
+                Spectrum.Release();
                 Graph.Plot.Clear();
                 FFT_Waveform = null;
                 Waveform_Data_Process = null;

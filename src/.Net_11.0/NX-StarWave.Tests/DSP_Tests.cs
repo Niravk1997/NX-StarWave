@@ -49,17 +49,41 @@ static class DSP_Tests
 
         // ---------- windows ----------
         {
-            int n = 1000;
-            var mathnet = new Dictionary<Spectrum_Window, double[]>
+            var mathnet = new Dictionary<Spectrum_Window, Func<int, double[]>>
             {
-                [Spectrum_Window.Hamming] = MathNet.Numerics.Window.Hamming(n),
-                [Spectrum_Window.Hann] = MathNet.Numerics.Window.Hann(n),
-                [Spectrum_Window.Hann_Periodic] = MathNet.Numerics.Window.HannPeriodic(n),
-                [Spectrum_Window.Blackman_Harris] = MathNet.Numerics.Window.BlackmanHarris(n),
-                [Spectrum_Window.Triangular] = MathNet.Numerics.Window.Triangular(n),
+                [Spectrum_Window.Hamming] = MathNet.Numerics.Window.Hamming,
+                [Spectrum_Window.Hamming_Periodic] = MathNet.Numerics.Window.HammingPeriodic,
+                [Spectrum_Window.Hann] = MathNet.Numerics.Window.Hann,
+                [Spectrum_Window.Hann_Periodic] = MathNet.Numerics.Window.HannPeriodic,
+                [Spectrum_Window.Blackman_Harris] = MathNet.Numerics.Window.BlackmanHarris,
+                [Spectrum_Window.Blackman_Nuttall] = MathNet.Numerics.Window.BlackmanNuttall,
+                [Spectrum_Window.Lanczos] = MathNet.Numerics.Window.Lanczos,
+                [Spectrum_Window.Lanczos_Periodic] = MathNet.Numerics.Window.LanczosPeriodic,
+                [Spectrum_Window.Cosine] = MathNet.Numerics.Window.Cosine,
+                [Spectrum_Window.Cosine_Periodic] = MathNet.Numerics.Window.CosinePeriodic,
+                [Spectrum_Window.Triangular] = MathNet.Numerics.Window.Triangular,
             };
-            bool same = mathnet.All(kv => Window_Functions.Create(kv.Key, n).Values.Zip(kv.Value, (u, v) => Math.Abs(u - v)).Max() < 1e-15);
-            Check("window coefficients match the previous MathNet windows", same);
+            double worst = 0; string worst_w = "";
+            foreach (int len in new[] { 2, 7, 8, 1000, 1001, 65537, 1 << 20 })
+                foreach (var kv in mathnet)
+                {
+                    var mine = Window_Functions.Create(kv.Key, len).Values;
+                    var theirs = kv.Value(len);
+                    double e = mine.Zip(theirs, (u, v) => Math.Abs(u - v)).Max();
+                    if (e > worst) { worst = e; worst_w = $"{Window_Functions.Name(kv.Key)} N={len}"; }
+                }
+            Check("all 11 windows match MathNet's (computed on the fly, no window arrays)", worst < 1e-13, $"worst difference {worst:E1} ({worst_w})");
+            var shape = Window_Functions.Shape(Spectrum_Window.Blackman_Harris, 500_000_000);
+            var tail = new double[1000]; shape.Fill(499_999_000, tail);
+            double tail_err = 0;
+            for (int i = 0; i < 1000; i++)
+            {
+                double t = 2 * Math.PI * (499_999_000.0 + i) / 499_999_999.0;
+                double exact = 0.35875 - 0.48829 * Math.Cos(t) + 0.14128 * Math.Cos(2 * t) - 0.01168 * Math.Cos(3 * t);
+                tail_err = Math.Max(tail_err, Math.Abs(exact - tail[i]));
+            }
+            Check("500M-point window: end values exact, coherent gain and ENBW", tail_err < 1e-13 && Near(shape.Coherent_Gain, 0.35875, 1e-8) && Near(shape.ENBW_Bins, 2.0044, 1e-3),
+                $"error {tail_err:E1}, gain {shape.Coherent_Gain:F9}, ENBW {shape.ENBW_Bins:F4}");
             Check("menu indices map to the same windows as before (0 rect .. 11 triangular, 12 flat top)",
                 Window_Functions.From_Index(0) == Spectrum_Window.Rectangular && Window_Functions.From_Index(3) == Spectrum_Window.Hann
                 && Window_Functions.From_Index(11) == Spectrum_Window.Triangular && Window_Functions.From_Index(12) == Spectrum_Window.Flat_Top
@@ -207,6 +231,163 @@ static class DSP_Tests
             // Only Parallel.For bookkeeping inside the FFT (~10 KB); the old windows allocated ~50 MB per 1M-point record
             Check("steady state: no buffers allocated per 1M-point record", bytes / 5 < 32 * 1024, $"{bytes / 5:N0} bytes per record");
         }
+
+        Long_Record_Tests(Check);
+    }
+
+    // ---------- long records (four-step FFT, lengths up to 2^29, display, peak tables) ----------
+    static void Long_Record_Tests(Checker Check)
+    {
+        // Four-step real FFT vs an exactly computed DFT at a few bins
+        foreach (int n in new[] { 1 << 22, 6_000_000, 3 << 21 })
+        {
+            var rng = new Random(n);
+            var x = new double[n]; for (int i = 0; i < n; i++) x[i] = rng.NextDouble() - 0.5;
+            var fft = new Real_FFT(n);
+            var bins = new Complex[fft.Bins];
+            fft.Forward(x, bins);
+            double scale = 0; foreach (var b in bins) scale = Math.Max(scale, b.Magnitude);
+            double err = 0;
+            foreach (int f in new[] { 0, 1, 7, n / 3, n / 2 - 1, 123_457 })
+            {
+                double sr = 0, si = 0, cr = 0, ci = 0;
+                for (int t = 0; t < n; t++)
+                {
+                    double ang = -2 * Math.PI * ((long)t * f % n) / n;
+                    double yr = x[t] * Math.Cos(ang) - cr; double tr = sr + yr; cr = (tr - sr) - yr; sr = tr;
+                    double yi = x[t] * Math.Sin(ang) - ci; double ti = si + yi; ci = (ti - si) - yi; si = ti;
+                }
+                err = Math.Max(err, (bins[f] - new Complex(sr, si)).Magnitude / scale);
+            }
+            Check($"four-step real FFT vs exact DFT (N={n:N0}, in place)", fft.Is_Large && err < 1e-12, $"relative error {err:E1}");
+        }
+
+        // Lengths
+        Check("lengths: 500M whole record kept, 2^29 maximum, awkward long lengths padded a little to a fast length",
+            Spectrum_Length.Resolve(Spectrum_Length.Whole_Record, 500_000_000) == 500_000_000
+            && Spectrum_Length.Resolve(Spectrum_Length.Next_Power_Of_Two, 500_000_000) == 1 << 29
+            && Spectrum_Length.Resolve(Spectrum_Length.Whole_Record, 600_000_000) == 1 << 29
+            && Spectrum_Length.Resolve(Spectrum_Length.Whole_Record, 100_000_001) == 100_018_800
+            && Spectrum_Length.Resolve(Spectrum_Length.Whole_Record, 2 * 1_048_583) == 2_099_520
+            && Spectrum_Length.Resolve(Spectrum_Length.Whole_Record, 1_000_001) == 1_000_001,
+            $"{Spectrum_Length.Resolve(0, 100_000_001):N0}, {Spectrum_Length.Resolve(0, 2 * 1_048_583):N0}");
+
+        // A 50M-point record end to end: amplitude, frequency, RBW, phase at the trigger
+        {
+            int n = 50_000_000; double dt = 1e-9, f = 12_345_678.0, phi = 0.4, t0 = -n / 2 * dt;
+            var y = new double[n];
+            System.Threading.Tasks.Parallel.For(0, n / 1_000_000, c =>
+            {
+                for (int i = c * 1_000_000; i < (c + 1) * 1_000_000; i++) y[i] = Math.Sqrt(2) * Math.Cos(2 * Math.PI * f * (t0 + i * dt) + phi);
+            });
+            var r = new Spectrum_Processor().Process(y, dt, t0, Spectrum_Settings.Default with { Window = Spectrum_Window.Flat_Top, Compute_Phase = true, Phase_In_Degrees = false });
+            double peak_f = r.Frequency[r.Max_Bin];
+            Check("50M-point record: tone at 0 dBV within 0.01 dB, at its frequency, RBW = 3.77 fs/N",
+                Math.Abs(r.Max) < 0.01 && Math.Abs(peak_f - f) <= r.Bin_Width && Near(r.RBW, 3.7702 * 1e9 / n, 0.01 * 1e9 / n) && r.Bins == n / 2,
+                $"{r.Max:F4} dB at {peak_f:F1} Hz, RBW {r.RBW:F2} Hz");
+            var h = new Spectrum_Processor().Process(y, dt, t0, Spectrum_Settings.Default with { Compute_Phase = true, Phase_In_Degrees = false, Phase_Threshold_dB = -20 });
+            int bin = (int)Math.Round(f / h.Bin_Width);
+            Check("50M-point record: phase at the trigger (on-bin tone)", Near(h.Phase[bin], phi, 1e-6), $"{h.Phase[bin]:F6} rad");
+
+            // Display decimation keeps the tone and is a few thousand points
+            var idx = new int[8194];
+            int shown = Spectrum_Display.Peak_Indices(h.Magnitude, 0, h.Bins - 1, 4096, idx);
+            bool tone_shown = false; for (int i = 0; i < shown; i++) if (idx[i] == h.Max_Bin) tone_shown = true;
+            var (first, last) = Spectrum_Display.Visible_Range(h.Frequency, h.Bins, f - 1000, f + 1000);
+            Check("display: 25M bins drawn as 4096 points with the tone kept; zoom range found by frequency",
+                shown == 4096 && tone_shown && h.Frequency[first] < f - 1000 && h.Frequency[last] > f + 1000 && last - first <= 2000 / h.Bin_Width + 2,
+                $"{shown} points, zoom bins {first}..{last}");
+
+            // Peak tables
+            var top = new int[10];
+            int found = Peak_Search.Find_Peaks(h.Magnitude, 0, h.Bins, 5, -40, 10, top);
+            Check("peak table on 25M bins: the tone is the largest peak", found >= 1 && top[0] == h.Max_Bin, $"{found} peaks, first at bin {top[0]}");
+        }
+
+        // Envelope keeps a one-sample glitch in a long record; windowed envelope is zero outside the FFT samples
+        {
+            int n = 3_000_000;
+            var x = new double[n]; var y = new double[n];
+            for (int i = 0; i < n; i++) { x[i] = i; y[i] = Math.Sin(i * 1e-3); }
+            y[1_234_567] = 9;
+            var ox = new double[8194]; var oy = new double[8194];
+            int m = Spectrum_Display.Envelope(x, y, 0, n - 1, 4096, ox, oy);
+            bool glitch = false, ascending = true;
+            for (int i = 0; i < m; i++) { if (oy[i] == 9) glitch = true; if (i > 0 && ox[i] < ox[i - 1]) ascending = false; }
+            var w = Window_Functions.Shape(Spectrum_Window.Hann, 1_000_000);
+            int mw = Spectrum_Display.Envelope(x, y, 0, n - 1, 4096, ox, oy, w, 1_000_000);
+            bool zero_outside = true; double inside = 0;
+            for (int i = 0; i < mw; i++)
+            {
+                if (ox[i] < 1_000_000 || ox[i] >= 2_000_000) { if (oy[i] != 0) zero_outside = false; }
+                else inside = Math.Max(inside, Math.Abs(oy[i]));
+            }
+            Check("waveform envelope: 3M samples as 8192 points, glitch kept, windowed view zero outside the FFT samples",
+                m == 8192 && glitch && ascending && zero_outside && inside > 0.9, $"{m} points, windowed peak {inside:F3}");
+        }
+
+        // Peak search matches the rule the tables used (LINQ version) on random data
+        {
+            var rng = new Random(3);
+            var y = Enumerable.Range(0, 20000).Select(_ => rng.NextDouble()).ToArray();
+            var old = Old_Local_Maxima(y, 7, 0.5).OrderByDescending(t => t.Item2).ThenBy(t => t.Item1).Take(10).Select(t => t.Item1).ToArray();
+            var top = new int[10];
+            int found = Peak_Search.Find_Peaks(y, 0, y.Length, 7, 0.5, 10, top);
+            var highest = Enumerable.Range(0, y.Length).OrderByDescending(i => y[i]).ThenBy(i => i).Take(10).ToArray();
+            var top_h = new int[10];
+            int found_h = Peak_Search.Find_Highest(y, 0, y.Length, 10, top_h);
+            Check("peak search: same peaks as the old window rule (largest 10) and the same highest points",
+                found == 10 && top.SequenceEqual(old) && found_h == 10 && top_h.SequenceEqual(highest));
+        }
+
+        // Color graded: a 2M-bin spectrum (dense path) marks the spike column from the floor to the spike
+        {
+            var p = new Persistence_Spectrum();
+            p.Configure(500, 100, 0, 1000, -100, 0);
+            var mag = Enumerable.Repeat(-50.0, 2_000_000).ToArray();
+            mag[1_000_000] = -10; // at 500 Hz -> column 250
+            p.Add_Spectrum(mag, 0, 1000.0 / 2_000_000);
+            int Cells(int column) { int c = 0; for (int r = 0; r < 100; r++) if (p.Hits_At(r, column) > 0) c++; return c; }
+            int spike_cells = Cells(250), flat_cells = Cells(100);
+            bool spike = spike_cells >= 39 && spike_cells <= 42;  // -10 dB .. -50 dB = 40 dB = ~40 rows
+            bool flat = flat_cells == 1;
+            Check("color graded, 2M bins: spike column drawn from the floor up, flat columns one cell", spike && flat, $"spike column {spike_cells} cells, flat column {flat_cells}");
+        }
+    }
+
+    // The LINQ local-maximum rule the peak tables used before (for comparison)
+    static IEnumerable<Tuple<int, double>> Old_Local_Maxima(double[] source, int windowSize, double reference)
+    {
+        windowSize = windowSize - windowSize % 2 + 1;
+        int half = windowSize / 2, index = 0;
+        var before = new Queue<double>(Enumerable.Repeat(double.NegativeInfinity, half));
+        var after = new Queue<double>(source.Take(half + 1));
+        foreach (double d in source.Skip(half + 1).Concat(Enumerable.Repeat(double.NegativeInfinity, half + 1)))
+        {
+            double cur = after.Dequeue();
+            if (before.All(x => cur > x) && after.All(x => cur >= x) && cur >= reference) yield return Tuple.Create(index, cur);
+            before.Enqueue(cur); before.Dequeue(); after.Enqueue(d); index++;
+        }
+    }
+
+    /// <summary>--huge: the full 500M-point case (needs ~5 GB): a 250M-point complex four-step FFT in place.</summary>
+    public static void Huge(Checker Check)
+    {
+        int m = 250_000_000, bin = 123_456_789;
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        var plan = Large_FFT.Create(m);
+        var z = GC.AllocateUninitializedArray<Complex>(m);
+        System.Threading.Tasks.Parallel.For(0, m / 1_000_000, c =>
+        {
+            for (int t = c * 1_000_000; t < (c + 1) * 1_000_000; t++) { double a = 2 * Math.PI * ((long)bin * t % m) / m; z[t] = new Complex(Math.Cos(a), Math.Sin(a)); }
+        });
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        plan.Forward(z);
+        double peak = z[plan.Position(bin)].Magnitude, other = 0;
+        foreach (int k in new[] { 0, 1, bin - 1, bin + 1, m - 1, 77_777_777 }) other = Math.Max(other, z[plan.Position(k)].Magnitude);
+        Check($"500M-point FFT size: 250M-point complex FFT in place ({plan.N1} x {plan.N2}, {sw.Elapsed.TotalSeconds:F1} s, {Environment.ProcessorCount} cores)",
+            Math.Abs(peak - m) < 1e-3 && other < 1e-6, $"|X| {peak:F3}, other bins < {other:E1}");
     }
 
     static double StdDev(IEnumerable<double> v)

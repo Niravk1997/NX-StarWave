@@ -45,6 +45,7 @@ namespace FFT
             Zoom_Control_Window.Height = new GridLength(0);
             Zoom_Window = null;
             Zoom_Waveform_Curve = null;
+            Zoom_View = null;
             Zoom_Control_Plot = null;
         }
 
@@ -102,7 +103,12 @@ namespace FFT
         {
             Zoom_Waveform_Curve = Zoom_Control_Plot.Plot.AddSignalXY(Frequency, Magnitude, color: FFT_Waveform.Color, label: null);
             Zoom_Waveform_Curve.MarkerSize = 0;
+            Zoom_View = new FFT_Shared.Spectrum_View(Zoom_Control_Plot, Zoom_Waveform_Curve, follow_Zoom: false);
+            Zoom_View.Show(Frequency, Magnitude, null, true);
         }
+
+        // Overview curve (always the whole spectrum, decimated above 1M bins)
+        private FFT_Shared.Spectrum_View Zoom_View;
 
         private void Enable_Zoom_Window_Control_Click(object sender, RoutedEventArgs e)
         {

@@ -15,6 +15,9 @@ void Check(string name, bool ok, string detail = "")
     Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {name}{(detail.Length > 0 ? "  (" + detail + ")" : "")}");
     if (!ok) failures++;
 }
+
+// Full 500M-point size on its own (needs ~5 GB in one block, so it runs in a fresh process)
+if (args.Contains("--huge")) { DSP_Tests.Huge(Check); return failures == 0 ? 0 : 1; }
 bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
 
 // ---------- Tektronix WFMPre / CURVE parsing ----------

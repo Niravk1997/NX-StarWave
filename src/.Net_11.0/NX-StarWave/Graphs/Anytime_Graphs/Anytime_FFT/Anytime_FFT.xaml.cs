@@ -53,7 +53,7 @@ namespace Anytime_FFT
                 Graph_RightClick_Menu();
                 Update_Window_Title(Title, Is_dBV);
                 Create_FFT(X_Waveform_Values, Y_Waveform_Values, Data_Points, FFT_Window, Is_dBV, show_Phase, Is_Phase_Degrees, Phase_dB_Magnitude_suppression_Value, Total_Time, Start_Time);
-                if (Apply_Interpolation)
+                if (Apply_Interpolation && FFT_Bins <= FFT_Shared.Spectrum_View.Interpolation_Limit)
                 {
                     double[] X_Local;
                     Waveform_Interpolations Interpolation = new Waveform_Interpolations(Interpolation_Type);
@@ -160,6 +160,7 @@ namespace Anytime_FFT
                     Graph.Plot.YAxis2.Label("Phase (Radians)");
                 }
             }
+            new FFT_Shared.Spectrum_View(Graph, FFT_Waveform, Phase_Waveform).Show(Frequency, Magnitude, show_Phase ? Phase : null, true);
             Graph.Render();
         }
 

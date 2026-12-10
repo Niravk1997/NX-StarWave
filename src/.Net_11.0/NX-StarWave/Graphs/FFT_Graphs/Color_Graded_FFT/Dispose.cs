@@ -11,6 +11,7 @@ namespace Color_Graded_FFT
             {
                 Waveform_Data_Queue.Dispose();
                 Waveform_Data_Process.Dispose();
+                Spectrum.Release();
                 Graph.Plot.Clear();
                 Waveform_Data_Process = null;
                 Waveform_Data_Queue = null;

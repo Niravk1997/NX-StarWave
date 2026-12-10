@@ -1,4 +1,5 @@
-﻿using AvalonDock;
+using FFT_Shared;
+using AvalonDock;
 using Axis_Scale_Config;
 using MahApps.Metro.Controls;
 using NX_StarWave.Misc;
@@ -92,6 +93,7 @@ namespace FFT_Waterfall
             Phase_Waveform.MaxRenderIndex = 0;
             Graph.Plot.YAxis.Ticks(false);
             Phase_Waveform.IsVisible = false;
+            FFT_View = new Spectrum_View(Graph, FFT_Waveform, Phase_Waveform);
 
             Graph.Plot.Layout(left: 0, right: 100, bottom: 0, top: 0, padding: 0);
 
@@ -148,7 +150,7 @@ namespace FFT_Waterfall
 
                         Compute_Spectrum(CH);
 
-                        if (Apply_Interpolation)
+                        if (Apply_Interpolation && FFT_Bins <= Spectrum_View.Interpolation_Limit)
                         {
                             Apply_Selected_Interploation_Data();
                             FFT_Min_Max_Updater();
@@ -238,17 +240,7 @@ namespace FFT_Waterfall
 
         private void Update_FFT_Plot()
         {
-            FFT_Waveform.MaxRenderIndex = 0;
-            FFT_Waveform.Xs = Frequency;
-            FFT_Waveform.Ys = Magnitude;
-            FFT_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            if (Calculate_Phase)
-            {
-                Phase_Waveform.MaxRenderIndex = 0;
-                Phase_Waveform.Xs = Frequency;
-                Phase_Waveform.Ys = Phase;
-                Phase_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            }
+            FFT_View.Show(Frequency, Magnitude, Calculate_Phase ? Phase : null, Auto_Axis_Enable.IsChecked);
         }
 
         private void Graph_Render()

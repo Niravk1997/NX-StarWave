@@ -31,10 +31,14 @@ namespace NX_StarWave.Signal_Processing
         public static readonly int[] Presets =
         {
             1 << 10, 1 << 11, 1 << 12, 1 << 13, 1 << 14, 1 << 15, 1 << 16, 1 << 17, 1 << 18, 1 << 19, 1 << 20, 1 << 21, 1 << 22,
+            1 << 23, 1 << 24, 1 << 25, 1 << 26, 1 << 27, 1 << 28, 1 << 29,
         };
 
-        /// <summary>Largest FFT the processor will run (keeps a typo from allocating gigabytes).</summary>
-        public const int Maximum = 1 << 26;
+        /// <summary>Largest FFT: 512M points (2^29), enough for a 500M-point record without truncation.</summary>
+        public const int Maximum = 1 << 29;
+
+        /// <summary>From this length on, lengths are rounded up to an even number whose half has no prime factor above 7 (four-step FFT).</summary>
+        public const int Large = 2 * Real_FFT.Large_Threshold;
 
         public static string Name(int setting) => setting switch
         {
@@ -43,17 +47,23 @@ namespace NX_StarWave.Signal_Processing
             _ => setting >= 1 << 20 ? (setting >> 20) + "M points" : setting >= 1 << 10 ? (setting >> 10) + "k points" : setting + " points",
         };
 
-        /// <summary>FFT length for a record of n samples.</summary>
+        /// <summary>
+        /// FFT length for a record of n samples. Records longer than Maximum use their middle Maximum samples.
+        /// Long lengths that the fast FFT can't split (odd, or with a large prime factor) are padded to the next
+        /// length it can: at most a few percent more points, so the bins are a little narrower.
+        /// </summary>
         public static int Resolve(int setting, int n)
         {
             if (n < 2) return 2;
-            int length = setting switch
+            long length = setting switch
             {
                 Whole_Record => n,
                 Next_Power_Of_Two => Next_Power(n),
                 _ => setting,
             };
-            return Math.Max(2, Math.Min(length, Maximum));
+            length = Math.Max(2, Math.Min(length, Maximum));
+            if (length >= Large) length = Math.Min(Maximum, 2L * Next_Smooth((length + 1) / 2));
+            return (int)length;
         }
 
         public static int Next_Power(int n)
@@ -61,6 +71,22 @@ namespace NX_StarWave.Signal_Processing
             int p = 1;
             while (p < n && p < Maximum) p <<= 1;
             return p;
+        }
+
+        /// <summary>Smallest number >= n with no prime factor above 7.</summary>
+        public static long Next_Smooth(long n)
+        {
+            long best = long.MaxValue;
+            for (long a = 1; a < best; a *= 7)
+                for (long b = a; b < best; b *= 5)
+                    for (long c = b; c < best; c *= 3)
+                    {
+                        long d = c;
+                        while (d < n) d *= 2;
+                        if (d < best) best = d;
+                        if (c >= n) break;
+                    }
+            return best;
         }
     }
 

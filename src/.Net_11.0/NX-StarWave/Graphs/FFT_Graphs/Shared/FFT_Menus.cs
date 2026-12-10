@@ -107,6 +107,7 @@ namespace FFT_Shared
             if (r == null) return "";
             string text = r.Fft_Length.ToString("N0");
             if (r.Zero_Padded) text += " (" + r.Samples_Used.ToString("N0") + " + zero pad)";
+            else if (r.First_Sample > 0) text += " (middle of the record)";
             return text;
         }
     }

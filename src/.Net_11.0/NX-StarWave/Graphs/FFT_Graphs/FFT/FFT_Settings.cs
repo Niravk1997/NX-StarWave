@@ -52,6 +52,9 @@ namespace FFT
         // Computes every record's spectrum; buffers are reused, results double-buffered for the graph.
         private readonly Spectrum_Processor Spectrum = new Spectrum_Processor();
 
+        // Draws the spectrum (decimated for the visible range above 1M bins)
+        private Spectrum_View FFT_View;
+
         // Window, length, units, averaging. Replaced as a whole on the UI thread, read by the processing thread.
         private Spectrum_Settings Spectrum_Options = Spectrum_Settings.Default;
 

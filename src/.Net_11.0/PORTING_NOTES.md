@@ -226,6 +226,28 @@ generation, FFT, scaling, phase and averaging code (and `Fast_Spectrum`) are gon
   shows the samples the FFT actually used.
 - **FFT Waterfall**: the history scrolls with one block move instead of copying two 100-row arrays per record, and is at
   most 4096 columns wide (each column is the highest bin it covers): a 1M-point record used to need 800 MB of `double?`.
+- **Long records, up to 500M points** (FFT lengths up to 2^29 = 536,870,912):
+  - Four-step FFT (`Large_FFT`) from 2M points: N = N1 x N2 done as cache-sized column and row FFTs on all cores,
+    in place, with the final transpose skipped (bins are read through a position map). A 500M-point real FFT needs
+    one 4 GB complex buffer (the Stockham FFT needed a second one, and the old code also kept window, windowed copy,
+    bin buffer and twiddle arrays of the full length).
+  - Windows are computed on the fly (`Window_Shape`, MathNet's formulas, checked to 1e-13), so no window array.
+  - Bins are produced in parallel blocks straight from the FFT buffer into the magnitude array; one frequency axis
+    is shared by both result buffers; above 4M bins results are single-buffered.
+  - Memory for a 500M-point record: 4 GB FFT buffer + 2 GB magnitude + 2 GB frequency (+2 GB each for phase and
+    averaging). Running out of memory frees everything and logs how much the chosen length needs.
+  - Long lengths that cannot be split (odd, or a prime factor above 7) are padded to the next fast length (e.g.
+    100,000,001 -> 100,018,800, +0.02%); records longer than 2^29 use their middle 2^29 samples (shown in the
+    information tab).
+  - Drawing: above 1M bins the graphs show the highest bin of 4096 groups across the visible range, recomputed on
+    zoom/pan (`Spectrum_View`); FFT + Waveform draws the record's min/max envelope (`Waveform_View`) and no longer
+    copies the record. Display interpolation is skipped above 1M bins. Color graded: dense spectra are binned per
+    column in parallel; the live trace is decimated.
+  - Peak tables (`Peak_Search`): one pass, no copies of the gated range, largest peaks first (they used to be the
+    first 10 from the left, and the LINQ window scan took minutes on long spectra).
+  - Radix-5 butterfly added (scope lengths like 100M = 2^8 5^8 were using the generic butterfly): 2x faster.
+  - Measured in a 2-core test container: 100M points 4.5 s, 134M 6 s per record; a 250M-point complex FFT (the 500M
+    real case) 14 s and 4.05 GB (`NX-StarWave.Tests --huge`). A 16-core desktop should be several times faster.
 - Fixed: the Waveform Calculator and Anytime Waveform window lists had a stray "Waveform" entry, so picking "Triangular"
   gave a rectangular window. "Flat Top" was added to those lists and to the YT window's Anytime FFT list.
 - Tests (`DSP_Tests.cs`): real FFT vs MathNet on 207 lengths, window coefficients vs MathNet, tone amplitude for all 13

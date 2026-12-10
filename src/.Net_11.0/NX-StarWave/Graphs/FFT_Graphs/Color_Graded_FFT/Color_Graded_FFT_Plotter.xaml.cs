@@ -200,7 +200,8 @@ namespace Color_Graded_FFT
 
             double[] Draw_Frequency = Frequency;
             double[] Draw_Magnitude = Magnitude;
-            if (Apply_Interpolation)
+            bool interpolate = Apply_Interpolation && FFT_Bins <= FFT_Shared.Spectrum_View.Interpolation_Limit;
+            if (interpolate)
             {
                 Apply_Selected_Interploation_Data();
                 Draw_Frequency = Interpolated_Frequency;
@@ -211,7 +212,7 @@ namespace Color_Graded_FFT
                 FFT_Size = FFT_Bins;
             }
 
-            if (Apply_Interpolation) FFT_Min_Max_Updater(Draw_Magnitude);
+            if (interpolate) FFT_Min_Max_Updater(Draw_Magnitude);
 
             if (Draw_Frequency[Draw_Frequency.Length - 1] != FFT_Maximum_Frequency)
             {
@@ -229,15 +230,36 @@ namespace Color_Graded_FFT
 
             if (Show_Live_Trace)
             {
-                if (Live_Trace_Pending_X == null || Live_Trace_Pending_X.Length != Draw_Frequency.Length)
+                // Long spectra: the highest bin of each of 4096 groups (the persistence grid is ~1000 columns anyway)
+                int count = Math.Min(Draw_Frequency.Length, Draw_Magnitude.Length);
+                int n = count;
+                if (count > FFT_Shared.Spectrum_View.Direct_Limit)
                 {
-                    Live_Trace_Pending_X = new double[Draw_Frequency.Length];
-                    Live_Trace_Pending_Y = new double[Draw_Frequency.Length];
+                    if (Live_Trace_Index.Length < 8194) Live_Trace_Index = new int[8194];
+                    n = Spectrum_Display.Peak_Indices(Draw_Magnitude, 0, count - 1, 4096, Live_Trace_Index);
                 }
-                Array.Copy(Draw_Frequency, Live_Trace_Pending_X, Draw_Frequency.Length);
-                Array.Copy(Draw_Magnitude, Live_Trace_Pending_Y, Draw_Magnitude.Length);
+                if (Live_Trace_Pending_X == null || Live_Trace_Pending_X.Length != n)
+                {
+                    Live_Trace_Pending_X = new double[n];
+                    Live_Trace_Pending_Y = new double[n];
+                }
+                if (n == count)
+                {
+                    Array.Copy(Draw_Frequency, Live_Trace_Pending_X, n);
+                    Array.Copy(Draw_Magnitude, Live_Trace_Pending_Y, n);
+                }
+                else
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        Live_Trace_Pending_X[i] = Draw_Frequency[Live_Trace_Index[i]];
+                        Live_Trace_Pending_Y[i] = Draw_Magnitude[Live_Trace_Index[i]];
+                    }
+                }
             }
         }
+
+        private int[] Live_Trace_Index = new int[0];
 
         private double[] Live_Trace_Pending_X;
         private double[] Live_Trace_Pending_Y;
@@ -284,10 +306,13 @@ namespace Color_Graded_FFT
 
         private static double Percentile(double[] Values, double Fraction)
         {
-            var Sorted = Values.Where(v => !double.IsNaN(v)).ToArray();
-            if (Sorted.Length == 0) return 0;
-            Array.Sort(Sorted);
-            return Sorted[(int)Math.Clamp(Fraction * (Sorted.Length - 1), 0, Sorted.Length - 1)];
+            // Long spectra: a strided sample of ~1M bins is plenty for a display floor (sorting 250M values is not)
+            int step = Math.Max(1, Values.Length / (1 << 20));
+            var Sorted = new System.Collections.Generic.List<double>(Values.Length / step + 1);
+            for (int i = 0; i < Values.Length; i += step) if (!double.IsNaN(Values[i])) Sorted.Add(Values[i]);
+            if (Sorted.Count == 0) return 0;
+            Sorted.Sort();
+            return Sorted[(int)Math.Clamp(Fraction * (Sorted.Count - 1), 0, Sorted.Count - 1)];
         }
 
         private static double Nice_Ceiling(double Value)
