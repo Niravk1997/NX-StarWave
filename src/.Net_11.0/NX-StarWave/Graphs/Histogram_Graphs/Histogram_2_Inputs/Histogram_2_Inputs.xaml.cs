@@ -1,6 +1,7 @@
 ﻿using Axis_Scale_Config;
 using MahApps.Metro.Controls;
 using NX_StarWave.Misc;
+using NX_StarWave.Signal_Processing;
 using NX_StarWave.Waveform_Model_Classes;
 using System;
 using System.Collections.Concurrent;
@@ -21,14 +22,16 @@ namespace Histogram_2_Input
         private double[] Input_2_Y_Waveform_Values = new double[500];
 
         private ScottPlot.Plottable.BarPlot Histogram_Input_1;
-        private MathNet.Numerics.Statistics.Histogram Histogram_Data_Input_1;
+        private readonly Waveform_Histogram Histogram_Data_Input_1 = new Waveform_Histogram(); // exact counts, one pass
         private double[] Input_1_Histogram_Values;
         private double[] Input_1_Histogram_Positions;
+        private double[] Input_1_Bar_Zeros = new double[0];
 
         private ScottPlot.Plottable.BarPlot Histogram_Input_2;
-        private MathNet.Numerics.Statistics.Histogram Histogram_Data_Input_2;
+        private readonly Waveform_Histogram Histogram_Data_Input_2 = new Waveform_Histogram(); // exact counts, one pass
         private double[] Input_2_Histogram_Values;
         private double[] Input_2_Histogram_Positions;
+        private double[] Input_2_Bar_Zeros = new double[0];
 
         private string Y_AXIS_Units = "V";
         private string Y_AXIS_Title = "Voltage (V)";
@@ -121,23 +124,14 @@ namespace Histogram_2_Input
                     try
                     {
                         Channel_Waveform_Data Input_1_Data = Input_1_Data_Queue.Take();
+                        // Only the newest record is shown: skip records that queued up behind it
+                        while (Input_1_Data_Queue.TryTake(out var Newer_1)) Input_1_Data = Newer_1;
                         (Input_1_Total_Time, Input_1_Start_Time, Input_1_Stop_Time, Input_1_Channel_Info) = (Input_1_Data.Total_Time, Input_1_Data.Start_Time, Input_1_Data.Stop_Time, Input_1_Data.Channel_Info);
-
-                        if (Input_1_Data_Points == Input_1_Data.Data_Points)
-                        {
-                            System.Array.Copy(Input_1_Data.X_Data, Input_1_X_Waveform_Values, Input_1_Data_Points);
-                            System.Array.Copy(Input_1_Data.Y_Data, Input_1_Y_Waveform_Values, Input_1_Data_Points);
-                        }
-                        else
-                        {
-                            Input_1_Data_Points = Input_1_Data.Data_Points;
-                            Input_1_X_Waveform_Values = new double[Input_1_Data_Points];
-                            Input_1_Y_Waveform_Values = new double[Input_1_Data_Points];
-                            System.Array.Copy(Input_1_Data.X_Data, Input_1_X_Waveform_Values, Input_1_Data_Points);
-                            System.Array.Copy(Input_1_Data.Y_Data, Input_1_Y_Waveform_Values, Input_1_Data_Points);
-                        }
-
-                        Histogram_Data_Input_1 = new MathNet.Numerics.Statistics.Histogram(Input_1_Y_Waveform_Values, Input_1_Bucket_Count);
+                        // Read in place (no copy)
+                        Input_1_Data_Points = Math.Min(Input_1_Data.Data_Points, Input_1_Data.Y_Data.Length);
+                        Input_1_X_Waveform_Values = Input_1_Data.X_Data;
+                        Input_1_Y_Waveform_Values = Input_1_Data.Y_Data;
+                        Histogram_Data_Input_1.Compute(Input_1_Y_Waveform_Values, Input_1_Data_Points, Input_1_Bucket_Count);
                         Input_1_Histogram_Create();
                         Histogram_1_needs_Updating = true;
                     }
@@ -153,23 +147,14 @@ namespace Histogram_2_Input
                     try
                     {
                         Channel_Waveform_Data Input_2_Data = Input_2_Data_Queue.Take();
+                        // Only the newest record is shown: skip records that queued up behind it
+                        while (Input_2_Data_Queue.TryTake(out var Newer_2)) Input_2_Data = Newer_2;
                         (Input_2_Total_Time, Input_2_Start_Time, Input_2_Stop_Time, Input_2_Channel_Info) = (Input_2_Data.Total_Time, Input_2_Data.Start_Time, Input_2_Data.Stop_Time, Input_2_Data.Channel_Info);
-
-                        if (Input_2_Data_Points == Input_2_Data.Data_Points)
-                        {
-                            System.Array.Copy(Input_2_Data.X_Data, Input_2_X_Waveform_Values, Input_2_Data_Points);
-                            System.Array.Copy(Input_2_Data.Y_Data, Input_2_Y_Waveform_Values, Input_2_Data_Points);
-                        }
-                        else
-                        {
-                            Input_2_Data_Points = Input_2_Data.Data_Points;
-                            Input_2_X_Waveform_Values = new double[Input_2_Data_Points];
-                            Input_2_Y_Waveform_Values = new double[Input_2_Data_Points];
-                            System.Array.Copy(Input_2_Data.X_Data, Input_2_X_Waveform_Values, Input_2_Data_Points);
-                            System.Array.Copy(Input_2_Data.Y_Data, Input_2_Y_Waveform_Values, Input_2_Data_Points);
-                        }
-
-                        Histogram_Data_Input_2 = new MathNet.Numerics.Statistics.Histogram(Input_2_Y_Waveform_Values, Input_2_Bucket_Count);
+                        // Read in place (no copy)
+                        Input_2_Data_Points = Math.Min(Input_2_Data.Data_Points, Input_2_Data.Y_Data.Length);
+                        Input_2_X_Waveform_Values = Input_2_Data.X_Data;
+                        Input_2_Y_Waveform_Values = Input_2_Data.Y_Data;
+                        Histogram_Data_Input_2.Compute(Input_2_Y_Waveform_Values, Input_2_Data_Points, Input_2_Bucket_Count);
                         Input_2_Histogram_Create();
                         Histogram_2_needs_Updating = true;
                     }
@@ -191,43 +176,24 @@ namespace Histogram_2_Input
 
         private void Input_1_Histogram_Create()
         {
-            int Bucket_Count = Histogram_Data_Input_1.BucketCount;
-            Input_1_Histogram_Values = new double[Bucket_Count];
-            Input_1_Histogram_Positions = new double[Bucket_Count];
-            for (int i = 0; i < Bucket_Count; i++)
-            {
-                Input_1_Histogram_Values[i] = Histogram_Data_Input_1[i].Count;
-                Input_1_Histogram_Positions[i] = Histogram_Data_Input_1[i].LowerBound;
-                if (double.IsNaN(Input_1_Histogram_Values[i]) || double.IsInfinity(Input_1_Histogram_Values[i]))
-                {
-                    Input_1_Histogram_Values[i] = 0;
-                }
-                if (double.IsNaN(Input_1_Histogram_Positions[i]) || double.IsInfinity(Input_1_Histogram_Positions[i]))
-                {
-                    Input_1_Histogram_Positions[i] = 0;
-                }
-            }
-            Input_1_Lower_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_1.LowerBound, 4) + Y_AXIS_Units;
-            Input_1_Upper_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_1.UpperBound, 4) + Y_AXIS_Units;
+            Input_1_Histogram_Values = Histogram_Data_Input_1.Counts;
+            Input_1_Histogram_Positions = Histogram_Data_Input_1.Lower_Bounds;
+            Input_1_Lower_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_1.Lower, 4) + Y_AXIS_Units;
+            Input_1_Upper_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_1.Upper, 4) + Y_AXIS_Units;
         }
 
         private void Input_1_Histogram_Updater()
         {
             Histogram_Input_1.Values = Input_1_Histogram_Values;
             Histogram_Input_1.Positions = Input_1_Histogram_Positions;
-            Histogram_Input_1.ValueErrors = ScottPlot.DataGen.Zeros(Input_1_Histogram_Values.Length);
-            Histogram_Input_1.ValueOffsets = ScottPlot.DataGen.Zeros(Input_1_Histogram_Values.Length);
-            if (double.IsInfinity(Histogram_Data_Input_1[0].Width / 2) || double.IsNaN(Histogram_Data_Input_1[0].Width / 2))
+            if (Input_1_Bar_Zeros.Length != Input_1_Histogram_Values.Length) Input_1_Bar_Zeros = new double[Input_1_Histogram_Values.Length];
+            Histogram_Input_1.ValueErrors = Input_1_Bar_Zeros;
+            Histogram_Input_1.ValueOffsets = Input_1_Bar_Zeros;
+            double Width = Histogram_Data_Input_1.Width;
+            Histogram_Input_1.PositionOffset = double.IsFinite(Width / 2) ? Width / 2 : 0;
+            if (Width > 0.000000000001)
             {
-                Histogram_Input_1.PositionOffset = 0;
-            }
-            else
-            {
-                Histogram_Input_1.PositionOffset = Histogram_Data_Input_1[0].Width / 2;
-            }
-            if (Histogram_Data_Input_1[0].Width > 0.000000000001)
-            {
-                Histogram_Input_1.BarWidth = Histogram_Data_Input_1[0].Width;
+                Histogram_Input_1.BarWidth = Width;
             }
             else
             {
@@ -237,43 +203,24 @@ namespace Histogram_2_Input
 
         private void Input_2_Histogram_Create()
         {
-            int Bucket_Count = Histogram_Data_Input_2.BucketCount;
-            Input_2_Histogram_Values = new double[Bucket_Count];
-            Input_2_Histogram_Positions = new double[Bucket_Count];
-            for (int i = 0; i < Bucket_Count; i++)
-            {
-                Input_2_Histogram_Values[i] = Histogram_Data_Input_2[i].Count;
-                Input_2_Histogram_Positions[i] = Histogram_Data_Input_2[i].LowerBound;
-                if (double.IsNaN(Input_2_Histogram_Values[i]) || double.IsInfinity(Input_2_Histogram_Values[i]))
-                {
-                    Input_2_Histogram_Values[i] = 0;
-                }
-                if (double.IsNaN(Input_2_Histogram_Positions[i]) || double.IsInfinity(Input_2_Histogram_Positions[i]))
-                {
-                    Input_2_Histogram_Positions[i] = 0;
-                }
-            }
-            Input_2_Lower_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_2.LowerBound, 4) + Y_AXIS_Units;
-            Input_2_Upper_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_2.UpperBound, 4) + Y_AXIS_Units;
+            Input_2_Histogram_Values = Histogram_Data_Input_2.Counts;
+            Input_2_Histogram_Positions = Histogram_Data_Input_2.Lower_Bounds;
+            Input_2_Lower_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_2.Lower, 4) + Y_AXIS_Units;
+            Input_2_Upper_Bound_Text = Axis_Scale_Config.Value_SI_Prefix(Histogram_Data_Input_2.Upper, 4) + Y_AXIS_Units;
         }
 
         private void Input_2_Histogram_Updater()
         {
             Histogram_Input_2.Values = Input_2_Histogram_Values;
             Histogram_Input_2.Positions = Input_2_Histogram_Positions;
-            Histogram_Input_2.ValueErrors = ScottPlot.DataGen.Zeros(Input_2_Histogram_Values.Length);
-            Histogram_Input_2.ValueOffsets = ScottPlot.DataGen.Zeros(Input_2_Histogram_Values.Length);
-            if (double.IsInfinity(Histogram_Data_Input_2[0].Width / 2) || double.IsNaN(Histogram_Data_Input_2[0].Width / 2))
+            if (Input_2_Bar_Zeros.Length != Input_2_Histogram_Values.Length) Input_2_Bar_Zeros = new double[Input_2_Histogram_Values.Length];
+            Histogram_Input_2.ValueErrors = Input_2_Bar_Zeros;
+            Histogram_Input_2.ValueOffsets = Input_2_Bar_Zeros;
+            double Width = Histogram_Data_Input_2.Width;
+            Histogram_Input_2.PositionOffset = double.IsFinite(Width / 2) ? Width / 2 : 0;
+            if (Width > 0.000000000001)
             {
-                Histogram_Input_2.PositionOffset = 0;
-            }
-            else
-            {
-                Histogram_Input_2.PositionOffset = Histogram_Data_Input_2[0].Width / 2;
-            }
-            if (Histogram_Data_Input_2[0].Width > 0.000000000001)
-            {
-                Histogram_Input_2.BarWidth = Histogram_Data_Input_2[0].Width;
+                Histogram_Input_2.BarWidth = Width;
             }
             else
             {

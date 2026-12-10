@@ -19,8 +19,6 @@ namespace Histogram_Panel
         private double[] X_Data;
 
         //Continuous variables
-        private int Continuous_Counter = 0;
-        private int Max_Allowed_Samples = 1_000_000;
 
 
         //Math expression object
@@ -31,7 +29,6 @@ namespace Histogram_Panel
 
         //Histogram Variables
         private int Total_Buckets;
-        private bool Continuous_Histogram_Initialized = false;
         private double[] values = { 0 };
         private double[] positions = { 0 };
 
@@ -154,61 +151,26 @@ namespace Histogram_Panel
 
         private void Process_Array(double[] Channel_Time_Data, double[] Calculate_Expression_Results)
         {
+            Y_Data = Calculate_Expression_Results;
+            X_Data = Channel_Time_Data;
             if (isContinuous == false)
             {
-                Y_Data = Calculate_Expression_Results;
-                X_Data = Channel_Time_Data;
-                Histogram_Data = new MathNet.Numerics.Statistics.Histogram(Y_Data, Total_Buckets);
-                Histogram_Create();
+                if (Histogram_Data.Records > 0) Histogram_Data.Release();
+                Histogram_Data.Compute(Y_Data, Y_Data.Length, Total_Buckets);
             }
             else
             {
-                if ((Continuous_Counter >= Max_Allowed_Samples) || (Max_Allowed_Samples - Continuous_Counter < Calculate_Expression_Results.Length))
-                {
-                    Max_Allowed_Samples = Max_Allowed_Samples + 1_000_000;
-                    Array.Resize(ref Y_Data, Max_Allowed_Samples);
-                }
-                for (int i = 0; i < Calculate_Expression_Results.Length; i++)
-                {
-                    Y_Data[Continuous_Counter] = Calculate_Expression_Results[i];
-                    Continuous_Counter++;
-                }
-                double[] Values = new double[Continuous_Counter];
-                for (int i = 0; i < Continuous_Counter; i++)
-                {
-                    Values[i] = Y_Data[i];
-                }
-                if (Continuous_Histogram_Initialized)
-                {
-                    Histogram_Data.AddData(Values);
-                    Histogram_Create();
-                }
-                else
-                {
-                    Histogram_Data = new MathNet.Numerics.Statistics.Histogram(Values, Total_Buckets);
-                    Continuous_Histogram_Initialized = true;
-                    Histogram_Create();
-                }
+                // Counts only (8 MB), never the samples. This used to keep every sample and add all of them again on
+                // every evaluation, so older samples were counted many times over.
+                Histogram_Data.Accumulate(Y_Data, Y_Data.Length, Total_Buckets);
             }
+            Histogram_Create();
         }
 
         private void Histogram_Create()
         {
-            values = new double[Histogram_Data.BucketCount];
-            positions = new double[Histogram_Data.BucketCount];
-            for (int i = 0; i < Histogram_Data.BucketCount; i++)
-            {
-                values[i] = Histogram_Data[i].Count;
-                positions[i] = Histogram_Data[i].LowerBound;
-                if (double.IsNaN(values[i]) || double.IsInfinity(values[i]))
-                {
-                    values[i] = 0;
-                }
-                if (double.IsNaN(positions[i]) || double.IsInfinity(positions[i]))
-                {
-                    positions[i] = 0;
-                }
-            }
+            values = Histogram_Data.Counts;
+            positions = Histogram_Data.Lower_Bounds;
         }
     }
 }

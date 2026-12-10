@@ -281,6 +281,24 @@ generation, FFT, scaling, phase and averaging code (and `Fast_Spectrum`) are gon
 - Interpolation is skipped above 1M points (YT) and above 64M interpolated points (Anytime Waveform, with a message).
 - The unused N x K `Waveform_Averaging` class was removed.
 
+## Histogram windows (Histogram, Histogram 2 Inputs, Anytime Histogram, data-log histogram, calculator panel)
+
+- **Counting** (`Waveform_Histogram`): exact counts in two parallel passes, the same buckets as MathNet's Histogram
+  (checked identical, values on edges included). MathNet built a Bucket object per bin, placed each sample by binary
+  search and allocated 800 MB for a 20M-point record: 1.9 s -> 0.13 s.
+- **Continuous mode** kept every sample ever received (growing without limit: ~4.8 GB after a minute of 1M-point
+  records at 10/s), copied all of them into a new array every record and rebuilt the histogram from all of them. It
+  now counts each record into 2^20 fine bins (8 MB, fixed) whose range doubles when needed without losing counts; the
+  buckets span the exact min/max of all data. About 1 sample in 10,000 near a bucket edge lands in the neighbouring
+  bucket. Changing the bucket count re-buckets the accumulated data. The old code could also index past its buffer
+  when a record was longer than 1M points.
+- **Calculator histogram panel, continuous**: it re-added *all* accumulated samples on every evaluation, so older
+  samples were counted many times over; fixed (same counter). Saving data writes the latest evaluation.
+- Records are read in place (no copies of X/Y); single-record windows skip records that queued up behind the newest.
+- The information tab shows mean and standard deviation (of all data in continuous mode) and the record count.
+- Bar plot error/offset arrays are allocated once per bucket count instead of twice per redraw; saving data no longer
+  copies the record first.
+
 ## Suggested next steps
 
 1. Move `Peaks_Finder`, FFT computation and averaging into shared classes (three identical 1,123-line `Peaks_Finder.cs` copies remain).

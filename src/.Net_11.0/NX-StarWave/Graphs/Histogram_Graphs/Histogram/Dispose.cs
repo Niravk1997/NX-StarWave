@@ -17,8 +17,7 @@ namespace Histogram
                 X_Waveform_Values = null;
                 Y_Waveform_Values = null;
                 Histogram = null;
-                Histogram_Data = null;
-                Histogram_Values = null;
+                Histogram_Counter.Release();
                 values = null;
                 positions = null;
                 this.Close();

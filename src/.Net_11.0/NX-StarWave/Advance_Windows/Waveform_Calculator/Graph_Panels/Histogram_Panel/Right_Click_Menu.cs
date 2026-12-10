@@ -142,10 +142,8 @@ namespace Histogram_Panel
         {
             try
             {
-                double[] X_Values = new double[X_Data.Length];
-                double[] Y_Values = new double[Y_Data.Length];
-                Array.Copy(X_Data, X_Values, X_Data.Length);
-                Array.Copy(Y_Data, Y_Values, Y_Data.Length);
+                double[] X_Values = X_Data; // the latest evaluation (never written to: no copy needed)
+                double[] Y_Values = Y_Data;
                 double Total_Time = this.Total_Time;
                 double Start_Time = this.Start_Time;
                 double Stop_Time = this.Stop_Time;
@@ -162,19 +160,11 @@ namespace Histogram_Panel
                     using (TextWriter datatotxt = new StreamWriter(Save_Data_Text_Window.FileName, false))
                     {
                         datatotxt.WriteLine(Total_Time + "," + Start_Time + "," + Stop_Time + "," + Data_Points + "," + Channel_Info);
-                        if (isContinuous == false)
+                        // The latest evaluation (the continuous histogram keeps counts, not samples)
+                        int count = Math.Min(X_Values.Length, Y_Values.Length);
+                        for (int i = 0; i < count; i++)
                         {
-                            for (int i = 0; i < X_Values.Length; i++)
-                            {
-                                datatotxt.WriteLine(X_Values[i] + "," + Y_Values[i]);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < Continuous_Counter; i++)
-                            {
-                                datatotxt.WriteLine(i + "," + Y_Values[i]);
-                            }
+                            datatotxt.WriteLine(X_Values[i] + "," + Y_Values[i]);
                         }
                     }
                 }

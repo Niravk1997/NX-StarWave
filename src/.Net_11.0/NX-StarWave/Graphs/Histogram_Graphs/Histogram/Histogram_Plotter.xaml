@@ -577,12 +577,14 @@
                         <Label Content="Data Points: "/>
                         <Label Content="Data Count: "/>
                         <Label Content="Bucket Count: "/>
+                        <Label Content="Mean / Std Dev: "/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" HorizontalAlignment="Left">
                         <Label x:Name="Channel_Info_Label" Content="0" HorizontalAlignment="Left"/>
                         <Label x:Name="Data_Points_Label" Content="0" HorizontalAlignment="Left"/>
                         <Label x:Name="DataCount_Label" Content="0" HorizontalAlignment="Left"/>
                         <Label x:Name="BucketCount_Label" Content="0" HorizontalAlignment="Left"/>
+                        <Label x:Name="Mean_StdDev_Label" Content="-" HorizontalAlignment="Left"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
                         <Label Content="Lower Bound: "/>

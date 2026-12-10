@@ -12,10 +12,8 @@ namespace Anytime_Histogram
         {
             try
             {
-                double[] X_Values = new double[X_Waveform_Values.Length];
-                double[] Y_Values = new double[Y_Waveform_Values.Length];
-                Array.Copy(X_Waveform_Values, X_Values, X_Waveform_Values.Length);
-                Array.Copy(Y_Waveform_Values, Y_Values, X_Waveform_Values.Length);
+                double[] X_Values = X_Waveform_Values; // never written to: no copy needed
+                double[] Y_Values = Y_Waveform_Values;
                 double Total_Time = this.Total_Time;
                 double Start_Time = this.Start_Time;
                 double Stop_Time = this.Stop_Time;
@@ -33,7 +31,7 @@ namespace Anytime_Histogram
                     using (TextWriter datatotxt = new StreamWriter(Save_Data_Text_Window.FileName, false))
                     {
                         datatotxt.WriteLine(Total_Time + "," + Start_Time + "," + Stop_Time + "," + Data_Points + "," + Channel_Info);
-                        for (int i = 0; i < X_Values.Length; i++)
+                        for (int i = 0; i < Math.Min(Data_Points, Math.Min(X_Values.Length, Y_Values.Length)); i++)
                         {
                             datatotxt.WriteLine(X_Values[i] + "," + Y_Values[i]);
                         }
@@ -51,10 +49,8 @@ namespace Anytime_Histogram
         {
             try
             {
-                double[] X_Values = new double[X_Waveform_Values.Length];
-                double[] Y_Values = new double[Y_Waveform_Values.Length];
-                Array.Copy(X_Waveform_Values, X_Values, X_Waveform_Values.Length);
-                Array.Copy(Y_Waveform_Values, Y_Values, X_Waveform_Values.Length);
+                double[] X_Values = X_Waveform_Values; // never written to: no copy needed
+                double[] Y_Values = Y_Waveform_Values;
                 double Total_Time = this.Total_Time;
                 double Start_Time = this.Start_Time;
                 double Stop_Time = this.Stop_Time;
@@ -72,7 +68,7 @@ namespace Anytime_Histogram
                     using (TextWriter datatotxt = new StreamWriter(Save_Data_Text_Window.FileName, false))
                     {
                         datatotxt.WriteLine(Total_Time + "," + Start_Time + "," + Stop_Time + "," + Data_Points + "," + Channel_Info);
-                        for (int i = 0; i < X_Values.Length; i++)
+                        for (int i = 0; i < Math.Min(Data_Points, Math.Min(X_Values.Length, Y_Values.Length)); i++)
                         {
                             datatotxt.WriteLine(X_Values[i] + "," + Y_Values[i]);
                         }
