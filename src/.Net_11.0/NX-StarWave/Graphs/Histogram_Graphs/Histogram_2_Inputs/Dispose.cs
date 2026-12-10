@@ -23,8 +23,6 @@ namespace Histogram_2_Input
                 Input_2_Y_Waveform_Values = null;
                 Histogram_Input_1 = null;
                 Histogram_Input_2 = null;
-                Histogram_Data_Input_1 = null;
-                Histogram_Data_Input_2 = null;
                 this.Close();
             }
             catch (Exception)

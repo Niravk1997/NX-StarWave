@@ -12,7 +12,7 @@ namespace Anytime_Histogram
 
         //Waveform Curve
         private ScottPlot.Plottable.BarPlot Histogram_Plot;
-        private MathNet.Numerics.Statistics.Histogram Histogram_Data;
+        private readonly NX_StarWave.Signal_Processing.Waveform_Histogram Histogram_Data = new NX_StarWave.Signal_Processing.Waveform_Histogram(); // exact counts, one pass
 
         //Histogram Values
         private double[] values;
@@ -63,27 +63,13 @@ namespace Anytime_Histogram
 
         private void Process_Histogram_Data()
         {
-            Histogram_Data = new MathNet.Numerics.Statistics.Histogram(Y_Waveform_Values, Bucket_Count);
-
-            values = new double[Histogram_Data.BucketCount];
-            positions = new double[Histogram_Data.BucketCount];
-            for (int i = 0; i < Histogram_Data.BucketCount; i++)
-            {
-                values[i] = Histogram_Data[i].Count;
-                positions[i] = Histogram_Data[i].LowerBound;
-                if (double.IsNaN(values[i]) || double.IsInfinity(values[i]))
-                {
-                    values[i] = 0;
-                }
-                if (double.IsNaN(positions[i]) || double.IsInfinity(positions[i]))
-                {
-                    positions[i] = 0;
-                }
-            }
-            Bucket_Count = Histogram_Data.BucketCount;
-            Data_Count = Histogram_Data.DataCount;
-            LowerBound = Histogram_Data.LowerBound;
-            UpperBound = Histogram_Data.UpperBound;
+            Histogram_Data.Compute(Y_Waveform_Values, Data_Points, Bucket_Count);
+            values = Histogram_Data.Counts;
+            positions = Histogram_Data.Lower_Bounds;
+            Bucket_Count = Histogram_Data.Buckets;
+            Data_Count = Histogram_Data.Data_Count;
+            LowerBound = Histogram_Data.Lower;
+            UpperBound = Histogram_Data.Upper;
         }
 
         private void Plot_Histogram_Curve(string Channel_Title, string Color)
@@ -100,17 +86,17 @@ namespace Anytime_Histogram
             Histogram_Plot = Graph.Plot.AddBar(values, positions, color: System.Drawing.ColorTranslator.FromHtml(Color));
             Histogram_Plot.Label = Channel_Title;
 
-            if (double.IsInfinity(Histogram_Data[0].Width / 2) || double.IsNaN(Histogram_Data[0].Width / 2))
+            if (double.IsInfinity(Histogram_Data.Width / 2) || double.IsNaN(Histogram_Data.Width / 2))
             {
                 Histogram_Plot.PositionOffset = 0;
             }
             else
             {
-                Histogram_Plot.PositionOffset = Histogram_Data[0].Width / 2;
+                Histogram_Plot.PositionOffset = Histogram_Data.Width / 2;
             }
-            if (Histogram_Data[0].Width > 0.000000000001)
+            if (Histogram_Data.Width > 0.000000000001)
             {
-                Histogram_Plot.BarWidth = Histogram_Data[0].Width;
+                Histogram_Plot.BarWidth = Histogram_Data.Width;
             }
             else
             {

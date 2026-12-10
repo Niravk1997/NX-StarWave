@@ -6,7 +6,8 @@ namespace Histogram_Panel
     public partial class Histogram_Panel : UserControl
     {
         private ScottPlot.Plottable.BarPlot Histogram;
-        private MathNet.Numerics.Statistics.Histogram Histogram_Data;
+        private readonly NX_StarWave.Signal_Processing.Waveform_Histogram Histogram_Data = new NX_StarWave.Signal_Processing.Waveform_Histogram();
+        private double[] Bar_Zeros = new double[0];
 
         private void Graph_Initialize()
         {
@@ -19,7 +20,7 @@ namespace Histogram_Panel
             Graph.Plot.XAxis.TickLabelFormat(Axis_Scale_Config.X_Axis_Time_SI_Prefix_Scale);
             if (isContinuous == true)
             {
-                Y_Data = new double[1000000];
+                Y_Data = new double[1];
             }
             else
             {
@@ -42,19 +43,14 @@ namespace Histogram_Panel
             {
                 Histogram.Values = values;
                 Histogram.Positions = positions;
-                Histogram.ValueErrors = ScottPlot.DataGen.Zeros(values.Length);
-                Histogram.ValueOffsets = ScottPlot.DataGen.Zeros(values.Length);
-                if (double.IsInfinity(Histogram_Data[0].Width / 2) || double.IsNaN(Histogram_Data[0].Width / 2))
+                if (Bar_Zeros.Length != values.Length) Bar_Zeros = new double[values.Length];
+                Histogram.ValueErrors = Bar_Zeros;
+                Histogram.ValueOffsets = Bar_Zeros;
+                double Width = Histogram_Data.Width;
+                Histogram.PositionOffset = double.IsFinite(Width / 2) ? Width / 2 : 0;
+                if (Width > 0.000000000001)
                 {
-                    Histogram.PositionOffset = 0;
-                }
-                else
-                {
-                    Histogram.PositionOffset = Histogram_Data[0].Width / 2;
-                }
-                if (Histogram_Data[0].Width > 0.000000000001)
-                {
-                    Histogram.BarWidth = Histogram_Data[0].Width;
+                    Histogram.BarWidth = Width;
                 }
                 else
                 {
