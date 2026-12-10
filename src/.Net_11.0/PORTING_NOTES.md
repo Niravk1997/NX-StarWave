@@ -254,6 +254,33 @@ generation, FFT, scaling, phase and averaging code (and `Fast_Spectrum`) are gon
   windows, scalloping, noise power vs ENBW, zero padding and truncation, RBW, averaging, max hold, trigger-referenced
   phase, double buffering and allocations.
 
+## Waveform windows (YT, multi-channel YT, XY, Anytime Waveform)
+
+- **No copies of the record.** The YT, four multi-channel YT layouts and XY windows used to copy every record into
+  their own arrays, in place, while the graph might be drawing them. They now use the record's arrays directly
+  (records are shared read-only between windows; nothing writes to them).
+- **Drawing long records** (`Graph_Shared.Waveform_View`): above 1M points each trace is the min/max envelope of
+  4096 groups over the visible time range, redone on zoom/pan, so a glitch one sample wide still shows. Used for the
+  main trace, the zoom overview, every channel of the multi-channel windows, the XY window's time traces and the
+  Anytime Waveform.
+- **Measurements**: mean, max, min, pk-pk and RMS in one parallel pass (`Waveform_Statistics`) instead of one pass
+  each.
+- **Averaging** (YT): scope-style running average in one buffer (`Waveform_Averager`, mean of the first N records,
+  then weight 1/N). The old class kept N full copies of both X and Y and summed all of them every record (16 GB and
+  2G additions per record for 100 averages of 10M points; now 240 MB and 16 ms). X is no longer averaged. Averaging
+  restarts when the record length or timebase changes.
+- **Persistence** (YT): the last ten records are a ring of references; the old code copied all ten (twenty arrays)
+  down one level on every record. Records over 1M points keep an 8k-point envelope per level.
+- **Gated measurements / peaks / highest points**: gate found by binary search, measured in place (the analyzer and
+  statistics table take a sample range) instead of copying the gate; peaks and highest points use `Peak_Search`
+  (largest first). The same binary search is used in the FFT windows' gates.
+- **XY windows** worked only up to 2,001 points (longer records plotted five zeros). Any length now; records over
+  262k points are drawn as every k-th sample pair (logged once), and the two channels are cut to the shorter one.
+- **Reference waveforms** stored a reference to the live array, so a saved reference kept changing with new records;
+  they now keep a snapshot.
+- Interpolation is skipped above 1M points (YT) and above 64M interpolated points (Anytime Waveform, with a message).
+- The unused N x K `Waveform_Averaging` class was removed.
+
 ## Suggested next steps
 
 1. Move `Peaks_Finder`, FFT computation and averaging into shared classes (three identical 1,123-line `Peaks_Finder.cs` copies remain).

@@ -33,7 +33,8 @@ namespace XY_Waveform
         private Helpful_Functions Functions = new Helpful_Functions();
         private Axis_Config Axis_Scale_Config = new Axis_Config();
 
-        private int Max_Data_Points_Allowed = 2001;
+        private int Last_XY_Step = 1;
+        private Graph_Shared.Waveform_View CH1_View, CH2_View;
 
         public XY_Waveform_Plotter(string Title)
         {
@@ -77,6 +78,8 @@ namespace XY_Waveform
             Channel_2_Curve = Waveform_Graph.Plot.AddSignalXY(CH2_X_Waveform_Values, CH2_Y_Waveform_Values, color: System.Drawing.ColorTranslator.FromHtml("#FFFF8C00"), label: "CH2");
             Channel_2_Curve.MarkerSize = 1;
             Channel_2_Curve.MaxRenderIndex = 0;
+            CH1_View = new Graph_Shared.Waveform_View(Waveform_Graph, Channel_1_Curve);
+            CH2_View = new Graph_Shared.Waveform_View(Waveform_Graph, Channel_2_Curve);
             Waveform_Graph.Plot.XAxis.Label("Time (s)");
             Waveform_Graph.Plot.YAxis.Label("Channels (v)");
 
@@ -124,37 +127,22 @@ namespace XY_Waveform
 
         private void Waveform_Measurements_Updater()
         {
-            CH1_Wavefrom_Mean = ArrayStatistics.Mean(CH1_Y_Waveform_Values);
-            CH1_Wavefrom_MAX = ArrayStatistics.Maximum(CH1_Y_Waveform_Values);
-            CH1_Wavefrom_MIN = ArrayStatistics.Minimum(CH1_Y_Waveform_Values);
-            CH1_Wavefrom_PKPK = CH1_Wavefrom_MAX - CH1_Wavefrom_MIN;
-            CH1_Wavefrom_RMS = ArrayStatistics.RootMeanSquare(CH1_Y_Waveform_Values);
-
-            CH2_Wavefrom_Mean = ArrayStatistics.Mean(CH2_Y_Waveform_Values);
-            CH2_Wavefrom_MAX = ArrayStatistics.Maximum(CH2_Y_Waveform_Values);
-            CH2_Wavefrom_MIN = ArrayStatistics.Minimum(CH2_Y_Waveform_Values);
-            CH2_Wavefrom_PKPK = CH2_Wavefrom_MAX - CH2_Wavefrom_MIN;
-            CH2_Wavefrom_RMS = ArrayStatistics.RootMeanSquare(CH2_Y_Waveform_Values);
+            // One pass per channel (was five)
+            var s1 = NX_StarWave.Signal_Processing.Waveform_Statistics.Compute(CH1_Y_Waveform_Values, 0, CH1_Data_Points);
+            CH1_Wavefrom_Mean = s1.Mean; CH1_Wavefrom_MAX = s1.Max; CH1_Wavefrom_MIN = s1.Min; CH1_Wavefrom_PKPK = s1.Pk_Pk; CH1_Wavefrom_RMS = s1.RMS;
+            var s2 = NX_StarWave.Signal_Processing.Waveform_Statistics.Compute(CH2_Y_Waveform_Values, 0, CH2_Data_Points);
+            CH2_Wavefrom_Mean = s2.Mean; CH2_Wavefrom_MAX = s2.Max; CH2_Wavefrom_MIN = s2.Min; CH2_Wavefrom_PKPK = s2.Pk_Pk; CH2_Wavefrom_RMS = s2.RMS;
         }
 
         private void Graph_Render()
         {
-            if (CH1_Data_Points < Max_Data_Points_Allowed)
-            {
-                Waveform_Curve.Update(CH1_Y_Waveform_Values, CH2_Y_Waveform_Values);
-            }
-            else
-            {
-                Insert_Log("XY Plot cannot be plotted when Waveform Data Points exceed 2K.", 1);
-            }
-            Channel_1_Curve.MaxRenderIndex = 0;
-            Channel_1_Curve.Xs = CH1_X_Waveform_Values;
-            Channel_1_Curve.Ys = CH1_Y_Waveform_Values;
-            Channel_1_Curve.MaxRenderIndex = CH1_X_Waveform_Values.Length - 1;
-            Channel_2_Curve.MaxRenderIndex = 0;
-            Channel_2_Curve.Xs = CH2_X_Waveform_Values;
-            Channel_2_Curve.Ys = CH2_Y_Waveform_Values;
-            Channel_2_Curve.MaxRenderIndex = CH2_X_Waveform_Values.Length - 1;
+            // Any record length (was limited to 2,001 points): long records drawn as every k-th sample pair
+            var (XY_X, XY_Y, XY_Step) = Graph_Shared.XY_Display.Build(CH1_Y_Waveform_Values, CH1_Data_Points, CH2_Y_Waveform_Values, CH2_Data_Points);
+            Waveform_Curve.Update(XY_X, XY_Y);
+            if (XY_Step > 1 && XY_Step != Last_XY_Step) Insert_Log("XY plot: " + Math.Min(CH1_Data_Points, CH2_Data_Points).ToString("N0") + "-point records drawn as every " + XY_Step + "th sample pair.", 2);
+            Last_XY_Step = XY_Step;
+            CH1_View.Show(CH1_X_Waveform_Values, CH1_Y_Waveform_Values, CH1_Data_Points, Waveform_Auto_Axis); // envelope above 1M points
+            CH2_View.Show(CH2_X_Waveform_Values, CH2_Y_Waveform_Values, CH2_Data_Points, Waveform_Auto_Axis);
             Information_Tab_Updater();
             if (Auto_Axis_Enable.IsChecked)
             {
@@ -187,9 +175,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH1.Valid)
                     {
                         Channel_1_Data_Valid = true;
-                        if (Channels_Data.CH1.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH1.Data_Points > 0)
                         {
-                            Channel_1_Data = (Copy_Array(Channels_Data.CH1.X_Data, Channels_Data.CH1.Data_Points), Copy_Array(Channels_Data.CH1.Y_Data, Channels_Data.CH1.Data_Points), Channels_Data.CH1.Total_Time, Channels_Data.CH1.Start_Time, Channels_Data.CH1.Stop_Time, Channels_Data.CH1.Data_Points, Channels_Data.CH1.Channel_Info);
+                            Channel_1_Data = (Channels_Data.CH1.X_Data, Channels_Data.CH1.Y_Data, Channels_Data.CH1.Total_Time, Channels_Data.CH1.Start_Time, Channels_Data.CH1.Stop_Time, Channels_Data.CH1.Data_Points, Channels_Data.CH1.Channel_Info);
                         }
                     }
                     break;
@@ -198,9 +186,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH2.Valid)
                     {
                         Channel_1_Data_Valid = true;
-                        if (Channels_Data.CH2.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH2.Data_Points > 0)
                         {
-                            Channel_1_Data = (Copy_Array(Channels_Data.CH2.X_Data, Channels_Data.CH2.Data_Points), Copy_Array(Channels_Data.CH2.Y_Data, Channels_Data.CH2.Data_Points), Channels_Data.CH2.Total_Time, Channels_Data.CH2.Start_Time, Channels_Data.CH2.Stop_Time, Channels_Data.CH2.Data_Points, Channels_Data.CH2.Channel_Info);
+                            Channel_1_Data = (Channels_Data.CH2.X_Data, Channels_Data.CH2.Y_Data, Channels_Data.CH2.Total_Time, Channels_Data.CH2.Start_Time, Channels_Data.CH2.Stop_Time, Channels_Data.CH2.Data_Points, Channels_Data.CH2.Channel_Info);
                         }
                     }
                     break;
@@ -209,9 +197,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH3.Valid)
                     {
                         Channel_1_Data_Valid = true;
-                        if (Channels_Data.CH3.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH3.Data_Points > 0)
                         {
-                            Channel_1_Data = (Copy_Array(Channels_Data.CH3.X_Data, Channels_Data.CH3.Data_Points), Copy_Array(Channels_Data.CH3.Y_Data, Channels_Data.CH3.Data_Points), Channels_Data.CH3.Total_Time, Channels_Data.CH3.Start_Time, Channels_Data.CH3.Stop_Time, Channels_Data.CH3.Data_Points, Channels_Data.CH3.Channel_Info);
+                            Channel_1_Data = (Channels_Data.CH3.X_Data, Channels_Data.CH3.Y_Data, Channels_Data.CH3.Total_Time, Channels_Data.CH3.Start_Time, Channels_Data.CH3.Stop_Time, Channels_Data.CH3.Data_Points, Channels_Data.CH3.Channel_Info);
                         }
                     }
                     break;
@@ -220,9 +208,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH4.Valid)
                     {
                         Channel_1_Data_Valid = true;
-                        if (Channels_Data.CH4.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH4.Data_Points > 0)
                         {
-                            Channel_1_Data = (Copy_Array(Channels_Data.CH4.X_Data, Channels_Data.CH4.Data_Points), Copy_Array(Channels_Data.CH4.Y_Data, Channels_Data.CH4.Data_Points), Channels_Data.CH4.Total_Time, Channels_Data.CH4.Start_Time, Channels_Data.CH4.Stop_Time, Channels_Data.CH4.Data_Points, Channels_Data.CH4.Channel_Info);
+                            Channel_1_Data = (Channels_Data.CH4.X_Data, Channels_Data.CH4.Y_Data, Channels_Data.CH4.Total_Time, Channels_Data.CH4.Start_Time, Channels_Data.CH4.Stop_Time, Channels_Data.CH4.Data_Points, Channels_Data.CH4.Channel_Info);
                         }
                     }
                     break;
@@ -237,9 +225,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH1.Valid)
                     {
                         Channel_2_Data_Valid = true;
-                        if (Channels_Data.CH1.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH1.Data_Points > 0)
                         {
-                            Channel_2_Data = (Copy_Array(Channels_Data.CH1.X_Data, Channels_Data.CH1.Data_Points), Copy_Array(Channels_Data.CH1.Y_Data, Channels_Data.CH1.Data_Points), Channels_Data.CH1.Total_Time, Channels_Data.CH1.Start_Time, Channels_Data.CH1.Stop_Time, Channels_Data.CH1.Data_Points, Channels_Data.CH1.Channel_Info);
+                            Channel_2_Data = (Channels_Data.CH1.X_Data, Channels_Data.CH1.Y_Data, Channels_Data.CH1.Total_Time, Channels_Data.CH1.Start_Time, Channels_Data.CH1.Stop_Time, Channels_Data.CH1.Data_Points, Channels_Data.CH1.Channel_Info);
                         }
                     }
                     break;
@@ -248,9 +236,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH2.Valid)
                     {
                         Channel_2_Data_Valid = true;
-                        if (Channels_Data.CH2.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH2.Data_Points > 0)
                         {
-                            Channel_2_Data = (Copy_Array(Channels_Data.CH2.X_Data, Channels_Data.CH2.Data_Points), Copy_Array(Channels_Data.CH2.Y_Data, Channels_Data.CH2.Data_Points), Channels_Data.CH2.Total_Time, Channels_Data.CH2.Start_Time, Channels_Data.CH2.Stop_Time, Channels_Data.CH2.Data_Points, Channels_Data.CH2.Channel_Info);
+                            Channel_2_Data = (Channels_Data.CH2.X_Data, Channels_Data.CH2.Y_Data, Channels_Data.CH2.Total_Time, Channels_Data.CH2.Start_Time, Channels_Data.CH2.Stop_Time, Channels_Data.CH2.Data_Points, Channels_Data.CH2.Channel_Info);
                         }
                     }
                     break;
@@ -259,9 +247,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH3.Valid)
                     {
                         Channel_2_Data_Valid = true;
-                        if (Channels_Data.CH3.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH3.Data_Points > 0)
                         {
-                            Channel_2_Data = (Copy_Array(Channels_Data.CH3.X_Data, Channels_Data.CH3.Data_Points), Copy_Array(Channels_Data.CH3.Y_Data, Channels_Data.CH3.Data_Points), Channels_Data.CH3.Total_Time, Channels_Data.CH3.Start_Time, Channels_Data.CH3.Stop_Time, Channels_Data.CH3.Data_Points, Channels_Data.CH3.Channel_Info);
+                            Channel_2_Data = (Channels_Data.CH3.X_Data, Channels_Data.CH3.Y_Data, Channels_Data.CH3.Total_Time, Channels_Data.CH3.Start_Time, Channels_Data.CH3.Stop_Time, Channels_Data.CH3.Data_Points, Channels_Data.CH3.Channel_Info);
                         }
                     }
                     break;
@@ -270,9 +258,9 @@ namespace XY_Waveform
                     if (Channels_Data.CH4.Valid)
                     {
                         Channel_2_Data_Valid = true;
-                        if (Channels_Data.CH4.Data_Points <= Max_Data_Points_Allowed)
+                        if (Channels_Data.CH4.Data_Points > 0)
                         {
-                            Channel_2_Data = (Copy_Array(Channels_Data.CH4.X_Data, Channels_Data.CH4.Data_Points), Copy_Array(Channels_Data.CH4.Y_Data, Channels_Data.CH4.Data_Points), Channels_Data.CH4.Total_Time, Channels_Data.CH4.Start_Time, Channels_Data.CH4.Stop_Time, Channels_Data.CH4.Data_Points, Channels_Data.CH4.Channel_Info);
+                            Channel_2_Data = (Channels_Data.CH4.X_Data, Channels_Data.CH4.Y_Data, Channels_Data.CH4.Total_Time, Channels_Data.CH4.Start_Time, Channels_Data.CH4.Stop_Time, Channels_Data.CH4.Data_Points, Channels_Data.CH4.Channel_Info);
                         }
                     }
                     break;

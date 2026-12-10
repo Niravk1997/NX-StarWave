@@ -22,6 +22,9 @@ namespace Anytime_Waveform
 
         private string Channel_Title;
 
+        // Draws the record (min/max envelope of the visible range above 1M points)
+        private Graph_Shared.Waveform_View Waveform_Display;
+
         public Waveform(string Title, string Channel_Title, string Color, string YAxis_Units, string YAxis, double[] X_Waveform_Data, double[] Y_Waveform_Data, double Total_Time, double Start_Time, double Stop_Time, int Data_Points)
         {
             InitializeComponent();
@@ -82,6 +85,9 @@ namespace Anytime_Waveform
             Graph.Plot.YAxis.TickLabelFormat(Axis_Scale_Config.Y_Axis_SI_Prefix_Scale);
             Waveform_Curve = Graph.Plot.AddSignalXY(X_Waveform_Values, Y_Waveform_Values, color: System.Drawing.ColorTranslator.FromHtml(Color), label: Label);
             Waveform_Curve.MarkerSize = 1;
+            Waveform_Display = new Graph_Shared.Waveform_View(Graph, Waveform_Curve);
+            Waveform_Display.Show(X_Waveform_Values, Y_Waveform_Values, Data_Points, true);
+            Graph.Plot.AxisAuto();
             Graph.Plot.XAxis.Label("Time (s)");
             Graph.Plot.YAxis.Label(YAxis);
             Graph.Render();
@@ -89,20 +95,18 @@ namespace Anytime_Waveform
 
         private void Update_Waveform_Curve()
         {
-            Waveform_Curve.MaxRenderIndex = 0;
-            Waveform_Curve.Xs = X_Waveform_Values;
-            Waveform_Curve.Ys = Y_Waveform_Values;
-            Waveform_Curve.MaxRenderIndex = X_Waveform_Values.Length - 1;
+            Waveform_Display.Show(X_Waveform_Values, Y_Waveform_Values, Data_Points, false);
             Graph.Render();
         }
 
         private void Waveform_Measurements_Updater()
         {
-            Waveform_Mean = Waveform_Measurements.Mean(Y_Waveform_Values);
-            Waveform_MAX = Waveform_Measurements.Maximum(Y_Waveform_Values);
-            Waveform_MIN = Waveform_Measurements.Minimum(Y_Waveform_Values);
-            Waveform_PKPK = Waveform_Measurements.Peak_Peak(Waveform_MAX, Waveform_MIN);
-            Waveform_RMS = Waveform_Measurements.RMS(Y_Waveform_Values);
+            var stats = NX_StarWave.Signal_Processing.Waveform_Statistics.Compute(Y_Waveform_Values, 0, Data_Points); // one pass
+            Waveform_Mean = stats.Mean;
+            Waveform_MAX = stats.Max;
+            Waveform_MIN = stats.Min;
+            Waveform_PKPK = stats.Pk_Pk;
+            Waveform_RMS = stats.RMS;
         }
 
         private void Measure_Frequency_Period()

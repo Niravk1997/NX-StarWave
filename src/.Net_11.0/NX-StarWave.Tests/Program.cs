@@ -133,6 +133,9 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 // ---------- shared spectrum library (every FFT window) ----------
 DSP_Tests.Run((n, ok, d) => Check(n, ok, d));
 
+// ---------- waveform windows (statistics, averaging, gated measurements) ----------
+Waveform_Tests.Run((n, ok, d) => Check(n, ok, d));
+
 // ---------- Persistence_Spectrum (color graded display) ----------
 {
     var p = new Persistence_Spectrum();

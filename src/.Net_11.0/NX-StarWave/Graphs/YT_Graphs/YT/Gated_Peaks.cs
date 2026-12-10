@@ -263,46 +263,20 @@ namespace YT
         {
             double Gated_Start_Value = this.Gated_Peaks_Start_Value;
             double Gated_Stop_Value = this.Gated_Peaks_Stop_Value;
-
-            int Gated_Start_Index = 0;
-            int Gated_Stop_Index = 0;
-            bool Gated_Start_Value_Found = false;
-            bool Gated_Stop_Value_Found = false;
-            for (int i = 0; i < Data_Points; i++)
-            {
-                if (Gated_Start_Value_Found != true)
-                {
-                    if (X_Waveform_Values[i] >= Gated_Start_Value)
-                    {
-                        Gated_Start_Index = i;
-                        Gated_Start_Value_Found = true;
-                    }
-                }
-                if (Gated_Stop_Value_Found != true)
-                {
-                    if (X_Waveform_Values[i] >= Gated_Stop_Value)
-                    {
-                        Gated_Stop_Index = i - 1;
-                        Gated_Stop_Value_Found = true;
-                        break;
-                    }
-                }
-            }
+            // Binary search on the ascending axis (was a scan from the first sample)
+            var (Gated_Start_Value_Found, Gated_Stop_Value_Found, Gated_Start_Index, Gated_Stop_Index) = Graph_Shared.Gate.Find(X_Waveform_Values, Data_Points, Gated_Start_Value, Gated_Stop_Value);
 
             if (Gated_Start_Value_Found & Gated_Stop_Value_Found)
             {
                 int Gated_Arrays_DataPoints_Count = (Gated_Stop_Index - Gated_Start_Index) + 1;
                 if (Gated_Arrays_DataPoints_Count > 1)
                 {
-                    double[] Gated_X_Array = new double[Gated_Arrays_DataPoints_Count];
-                    double[] Gated_Y_Array = new double[Gated_Arrays_DataPoints_Count];
-
-                    Array.Copy(X_Waveform_Values, Gated_Start_Index, Gated_X_Array, 0, Gated_Arrays_DataPoints_Count);
-                    Array.Copy(Y_Waveform_Values, Gated_Start_Index, Gated_Y_Array, 0, Gated_Arrays_DataPoints_Count);
-
-                    IEnumerable<Tuple<int, double>> Peaks = LocalMaxima(Gated_Y_Array, Gated_Peaks_Window_Size);
-                    Peaks.OrderByDescending(x => x.Item2);
-                    int Total_Peaks_Found = Peaks.Count();
+                    // Search the gate in place (no copies), largest peaks first
+                    double[] Gated_X_Array = X_Waveform_Values;
+                    int[] Peak_Index = new int[10];
+                    int Total_Peaks_Found = NX_StarWave.Signal_Processing.Peak_Search.Find_Peaks(Y_Waveform_Values, Gated_Start_Index, Gated_Start_Index + Gated_Arrays_DataPoints_Count,
+                        Gated_Peaks_Window_Size, double.NegativeInfinity, 10, Peak_Index);
+                    IEnumerable<Tuple<int, double>> Peaks = Enumerable.Range(0, Total_Peaks_Found).Select(j => Tuple.Create(Peak_Index[j], Y_Waveform_Values[Peak_Index[j]]));
 
                     if (Total_Peaks_Found > 0)
                     {

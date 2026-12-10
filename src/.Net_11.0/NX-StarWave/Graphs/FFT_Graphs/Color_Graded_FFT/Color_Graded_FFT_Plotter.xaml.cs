@@ -200,7 +200,7 @@ namespace Color_Graded_FFT
 
             double[] Draw_Frequency = Frequency;
             double[] Draw_Magnitude = Magnitude;
-            bool interpolate = Apply_Interpolation && FFT_Bins <= FFT_Shared.Spectrum_View.Interpolation_Limit;
+            bool interpolate = Apply_Interpolation && FFT_Bins <= Graph_Shared.Spectrum_View.Interpolation_Limit;
             if (interpolate)
             {
                 Apply_Selected_Interploation_Data();
@@ -233,7 +233,7 @@ namespace Color_Graded_FFT
                 // Long spectra: the highest bin of each of 4096 groups (the persistence grid is ~1000 columns anyway)
                 int count = Math.Min(Draw_Frequency.Length, Draw_Magnitude.Length);
                 int n = count;
-                if (count > FFT_Shared.Spectrum_View.Direct_Limit)
+                if (count > Graph_Shared.Spectrum_View.Direct_Limit)
                 {
                     if (Live_Trace_Index.Length < 8194) Live_Trace_Index = new int[8194];
                     n = Spectrum_Display.Peak_Indices(Draw_Magnitude, 0, count - 1, 4096, Live_Trace_Index);

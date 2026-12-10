@@ -19,13 +19,21 @@ namespace Auto_Measurements
         private readonly double[] X;
         private readonly double[] Y;
         private readonly int N;
+        private readonly int O; // first sample (a gate inside a record is analyzed in place, without copying)
         private readonly Measurement_Settings S;
 
         public Waveform_Analyzer(double[] X_Values, double[] Y_Values, int Data_Points, Measurement_Settings Settings = null)
+            : this(X_Values, Y_Values, 0, Data_Points, Settings)
+        {
+        }
+
+        /// <summary>Analyzes samples [start, start + count) of the arrays.</summary>
+        public Waveform_Analyzer(double[] X_Values, double[] Y_Values, int start, int count, Measurement_Settings Settings = null)
         {
             Y = Y_Values ?? Array.Empty<double>();
             X = X_Values ?? Array.Empty<double>();
-            N = Math.Max(0, Math.Min(Data_Points, Math.Min(Y.Length, X.Length)));
+            O = Math.Clamp(start, 0, Math.Min(Y.Length, X.Length));
+            N = Math.Max(0, Math.Min(count, Math.Min(Y.Length, X.Length) - O));
             S = Settings ?? Measurement_Settings.Create_Default();
         }
 
@@ -44,7 +52,7 @@ namespace Auto_Measurements
             double mn = double.PositiveInfinity, mx = double.NegativeInfinity, sum = 0, sum2 = 0;
             for (int i = 0; i < N; i++)
             {
-                double v = Y[i];
+                double v = Y[O + i];
                 if (v < mn) mn = v;
                 if (v > mx) mx = v;
                 sum += v;
@@ -55,7 +63,7 @@ namespace Auto_Measurements
             rms = Math.Sqrt(sum2 / N);
             // Second pass for the deviation avoids the cancellation of sum2/N - mean^2 on signals with a big DC offset.
             double acc = 0;
-            for (int i = 0; i < N; i++) { double d = Y[i] - mean; acc += d * d; }
+            for (int i = 0; i < N; i++) { double d = Y[O + i] - mean; acc += d * d; }
             sdev = N > 1 ? Math.Sqrt(acc / (N - 1)) : 0;
         }
 
@@ -91,10 +99,10 @@ namespace Auto_Measurements
             double scale = Bins / (max - min);
             for (int i = 0; i < N; i++)
             {
-                int b = (int)((Y[i] - min) * scale);
+                int b = (int)((Y[O + i] - min) * scale);
                 if (b >= Bins) b = Bins - 1;
                 count[b]++;
-                sum[b] += Y[i];
+                sum[b] += Y[O + i];
             }
 
             top = Mode_Level(count, sum, Bins / 2, Bins, max);
@@ -168,7 +176,7 @@ namespace Auto_Measurements
             int state = 0;
             for (int i = 0; i < N; i++)
             {
-                double v = Y[i];
+                double v = Y[O + i];
                 if (state <= 0 && v > upper)
                 {
                     if (state < 0) list.Add(new Edge(Crossing_Back(i, mid, true), i, true));
@@ -187,19 +195,19 @@ namespace Auto_Measurements
         private double Crossing_Back(int i, double level, bool rising)
         {
             int j = i;
-            if (rising) { while (j > 0 && Y[j - 1] > level) j--; }
-            else { while (j > 0 && Y[j - 1] < level) j--; }
-            if (j == 0) return X[0];
+            if (rising) { while (j > 0 && Y[O + j - 1] > level) j--; }
+            else { while (j > 0 && Y[O + j - 1] < level) j--; }
+            if (j == 0) return X[O + 0];
             return Interpolate_Time(j - 1, j, level);
         }
 
         private double Interpolate_Time(int a, int b, double level)
         {
-            double ya = Y[a], yb = Y[b];
-            if (yb == ya) return X[b];
+            double ya = Y[O + a], yb = Y[O + b];
+            if (yb == ya) return X[O + b];
             double f = (level - ya) / (yb - ya);
             if (f < 0) f = 0; else if (f > 1) f = 1;
-            return X[a] + f * (X[b] - X[a]);
+            return X[O + a] + f * (X[O + b] - X[O + a]);
         }
 
         private double[] Edge_Times(bool rising)
@@ -313,13 +321,13 @@ namespace Auto_Measurements
 
                 // Backwards to the start level.
                 int j = i - 1;
-                while (j >= left_limit && (rising ? Y[j] > start_level : Y[j] < start_level)) j--;
+                while (j >= left_limit && (rising ? Y[O + j] > start_level : Y[O + j] < start_level)) j--;
                 if (j < left_limit || j + 1 >= N) continue;
                 double t0 = Interpolate_Time(j, j + 1, start_level);
 
                 // Forwards to the end level.
                 int m = i;
-                while (m < right_limit && (rising ? Y[m] < end_level : Y[m] > end_level)) m++;
+                while (m < right_limit && (rising ? Y[O + m] < end_level : Y[O + m] > end_level)) m++;
                 if (m >= right_limit || m == 0) continue;
                 double t1 = Interpolate_Time(m - 1, m, end_level);
 
@@ -360,19 +368,19 @@ namespace Auto_Measurements
         private double Y_At(int a, double t)
         {
             // Linear interpolation inside segment [a, a + 1].
-            double xa = X[a], xb = X[a + 1];
-            if (xb == xa) return Y[a];
-            return Y[a] + (Y[a + 1] - Y[a]) * (t - xa) / (xb - xa);
+            double xa = X[O + a], xb = X[O + a + 1];
+            if (xb == xa) return Y[O + a];
+            return Y[O + a] + (Y[O + a + 1] - Y[O + a]) * (t - xa) / (xb - xa);
         }
 
         private int Segment_Of(double t)
         {
-            // Largest a with X[a] <= t, clamped to [0, N - 2]. X is sorted.
+            // Largest a with X[O + a] <= t, clamped to [0, N - 2]. X is sorted.
             int lo = 0, hi = N - 1;
             while (lo < hi)
             {
                 int m = (lo + hi + 1) >> 1;
-                if (X[m] <= t) lo = m; else hi = m - 1;
+                if (X[O + m] <= t) lo = m; else hi = m - 1;
             }
             return Math.Min(Math.Max(lo, 0), N - 2);
         }
@@ -385,7 +393,7 @@ namespace Auto_Measurements
             double total = 0;
             for (int s = a; s <= b; s++)
             {
-                double xs = Math.Max(X[s], t0), xe = Math.Min(X[s + 1], t1);
+                double xs = Math.Max(X[O + s], t0), xe = Math.Min(X[O + s + 1], t1);
                 if (!(xe > xs)) continue;
                 double ys = Y_At(s, xs), ye = Y_At(s, xe);
                 total += power == 1 ? 0.5 * (ys + ye) * (xe - xs) : 0.5 * (ys * ys + ye * ye) * (xe - xs);
@@ -393,7 +401,7 @@ namespace Auto_Measurements
             return total;
         }
 
-        public double Area => N < 2 ? double.NaN : Integral(X[0], X[N - 1], 1);
+        public double Area => N < 2 ? double.NaN : Integral(X[O + 0], X[O + N - 1], 1);
 
         public double Cyclic_Area => Cycle_Window(out double a, out double b) ? Integral(a, b, 1) : double.NaN;
 
@@ -422,7 +430,7 @@ namespace Auto_Measurements
                 if (N <= 4_000_000)
                 {
                     var copy = new double[N];
-                    Array.Copy(Y, copy, N);
+                    Array.Copy(Y, O, copy, 0, N);
                     if ((N & 1) == 1) return Select(copy, N / 2);
                     double hi = Select(copy, N / 2);
                     double lo = double.NegativeInfinity;
@@ -463,7 +471,7 @@ namespace Auto_Measurements
             const int Bins = 65536;
             var count = new long[Bins];
             double scale = (Bins - 1) / (max - min);
-            for (int i = 0; i < N; i++) count[(int)((Y[i] - min) * scale)]++;
+            for (int i = 0; i < N; i++) count[(int)((Y[O + i] - min) * scale)]++;
             long half = N / 2, acc = 0;
             for (int b = 0; b < Bins; b++)
             {

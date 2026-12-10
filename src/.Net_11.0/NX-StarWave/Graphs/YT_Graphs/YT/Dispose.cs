@@ -11,6 +11,9 @@ namespace YT
             {
                 Waveform_Data_Queue.Dispose();
                 Waveform_Data_Process.Dispose();
+                Waveform_Display?.Release();
+                Waveform_Average.Release();
+                Array.Clear(Persistence_Layers);
                 Graph.Plot.Clear();
                 Waveform_Curve = null;
                 X_Waveform_Values = null;
