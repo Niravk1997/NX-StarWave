@@ -109,6 +109,35 @@ namespace NX_StarWave.Signal_Processing
             if (!ReferenceEquals(x, data)) Array.Copy(x, data, Length);
         }
 
+        /// <summary>True when the length has no prime factor above 64 (no Bluestein), so the span overload can be used.</summary>
+        public bool Is_Smooth => Radices != null || Length == 1;
+
+        /// <summary>
+        /// In-place forward DFT on one thread using the caller's work buffer (at least Length values). The plan is
+        /// only read, so many threads can transform different rows with one plan (used by the four-step Large_FFT).
+        /// Smooth lengths only.
+        /// </summary>
+        public void Forward(Span<Complex> data, Span<Complex> work)
+        {
+            if (data.Length != Length) throw new ArgumentException("Data length does not match the FFT length.");
+            if (Length == 1) return;
+            if (Radices == null) throw new InvalidOperationException("The span overload needs a length without large prime factors.");
+            if (work.Length < Length) throw new ArgumentException("The work buffer is shorter than the FFT length.");
+            work = work.Slice(0, Length);
+            bool in_Work = false;
+            int n = Length, s = 1;
+            foreach (int p in Radices)
+            {
+                int m = n / p;
+                if (in_Work) Stage_Range(work, data, p, m, s, 0, m);
+                else Stage_Range(data, work, p, m, s, 0, m);
+                in_Work = !in_Work;
+                n = m;
+                s *= p;
+            }
+            if (in_Work) work.CopyTo(data);
+        }
+
         //One Stockham decimation-in-frequency stage: s interleaved transforms of length n = p*m
         //y[k + s*(r + p*q)] = w_n^(q*r) * sum_j x[k + s*(q + m*j)] * w_p^(j*r)
         private void Stage(Complex[] x, Complex[] y, int p, int m, int s)
@@ -128,7 +157,7 @@ namespace NX_StarWave.Signal_Processing
             }
         }
 
-        private void Stage_Range(Complex[] x, Complex[] y, int p, int m, int s, int q0, int q1)
+        private void Stage_Range(ReadOnlySpan<Complex> x, Span<Complex> y, int p, int m, int s, int q0, int q1)
         {
             var tw = Twiddles;
             int N = Length;
@@ -190,11 +219,36 @@ namespace NX_StarWave.Signal_Processing
                     }
                     break;
 
+                case 5:
+                    {
+                        double c1 = Math.Cos(2 * Math.PI / 5), c2 = Math.Cos(4 * Math.PI / 5);
+                        double s1 = Math.Sin(2 * Math.PI / 5), s2 = Math.Sin(4 * Math.PI / 5);
+                        for (int q = q0; q < q1; q++)
+                        {
+                            Complex w1 = tw[q * s], w2 = tw[2 * q * s], w3 = tw[3 * q * s], w4 = tw[4 * q * s];
+                            int i0 = s * q, o0 = s * 5 * q;
+                            for (int k = 0; k < s; k++)
+                            {
+                                Complex a0 = x[i0 + k], a1 = x[i0 + k + sm], a2 = x[i0 + k + 2 * sm], a3 = x[i0 + k + 3 * sm], a4 = x[i0 + k + 4 * sm];
+                                Complex t1 = a1 + a4, t2 = a2 + a3, t3 = a1 - a4, t4 = a2 - a3;
+                                Complex b1 = a0 + c1 * t1 + c2 * t2, b2 = a0 + c2 * t1 + c1 * t2;
+                                Complex d1 = s1 * t3 + s2 * t4, d2 = s2 * t3 - s1 * t4;
+                                Complex m1 = new Complex(d1.Imaginary, -d1.Real), m2 = new Complex(d2.Imaginary, -d2.Real); // -i*d
+                                y[o0 + k] = a0 + t1 + t2;
+                                y[o0 + k + s] = w1 * (b1 + m1);
+                                y[o0 + k + 2 * s] = w2 * (b2 + m2);
+                                y[o0 + k + 3 * s] = w3 * (b2 - m2);
+                                y[o0 + k + 4 * s] = w4 * (b1 - m1);
+                            }
+                        }
+                    }
+                    break;
+
                 default:
                     {
                         //Generic radix-p butterfly (direct p-point DFT), for 5 and other small primes
                         int step = N / p; //w_p^1 == W_N^(N/p)
-                        var a = new Complex[p];
+                        Span<Complex> a = stackalloc Complex[p];
                         for (int q = q0; q < q1; q++)
                         {
                             int i0 = s * q, o0 = s * p * q;

@@ -19,8 +19,8 @@ namespace Color_Graded_FFT
 
         private void Apply_Selected_Interploation_Data()
         {
-            (Interpolated_Frequency, Interpolated_Magnitude) = Interpolation.Interpolation_Results(Frequency, Magnitude, Interpolation_Resample_Factor, Frequency[0], Frequency[((int)Data_Points / 2) - 1], (int)Data_Points / 2);
-            FFT_Size = (Data_Points * Interpolation_Resample_Factor) / 2;
+            (Interpolated_Frequency, Interpolated_Magnitude) = Interpolation.Interpolation_Results(Frequency, Magnitude, Interpolation_Resample_Factor, Frequency[0], Frequency[FFT_Bins - 1], FFT_Bins);
+            FFT_Size = FFT_Bins * Interpolation_Resample_Factor;
         }
 
         private void Set_LinearSplineInterpolation_Click(object sender, RoutedEventArgs e)

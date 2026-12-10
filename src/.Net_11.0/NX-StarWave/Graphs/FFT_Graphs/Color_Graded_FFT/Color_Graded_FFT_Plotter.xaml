@@ -185,26 +185,9 @@
                     <MenuItem x:Name="Y_AXIS_dbV" Header="{Binding dB_Select_Menu_Header}" IsCheckable="True" IsChecked="True" Click="Y_AXIS_dbV_Click"/>
                     <MenuItem x:Name="Y_AXIS_V" Header="{Binding Linear_Select_Menu_Header}" IsCheckable="True" IsChecked="False" Click="Y_AXIS_V_Click"/>
                 </MenuItem>
-                <MenuItem Header="Window Type" IsCheckable="False" IsChecked="False">
-                    <MenuItem x:Name="Rectangular_FFT_Window_Type" Header="Rectangular" IsCheckable="True" IsChecked="True" Click="Rectangular_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Hamming_FFT_Window_Type" Header="Hamming" IsCheckable="True" IsChecked="False" Click="Hamming_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Hamming_Periodic_FFT_Window_Type" Header="Hamming Periodic" IsCheckable="True" IsChecked="False" Click="Hamming_Periodic_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Hanning_FFT_Window_Type" Header="Hanning" IsCheckable="True" IsChecked="False" Click="Hanning_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Hanning_Periodic_FFT_Window_Type" Header="Hanning Periodic" IsCheckable="True" IsChecked="False" Click="Hanning_Periodic_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Blackman_Harris_FFT_Window_Type" Header="Blackman Harris" IsCheckable="True" IsChecked="False" Click="Blackman_Harris_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Blackman_Nuttall_FFT_Window_Type" Header="Blackman Nuttall" IsCheckable="True" IsChecked="False" Click="Blackman_Nuttall_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Lanczos_FFT_Window_Type" Header="Lanczos" IsCheckable="True" IsChecked="False" Click="Lanczos_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Lanczos_Periodic_FFT_Window_Type" Header="Lanczos Periodic" IsCheckable="True" IsChecked="False" Click="Lanczos_Periodic_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Cosine_FFT_Window_Type" Header="Cosine" IsCheckable="True" IsChecked="False" Click="Cosine_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Cosine_Periodic_FFT_Window_Type" Header="Cosine Periodic" IsCheckable="True" IsChecked="False" Click="Cosine_Periodic_FFT_Window_Type_Click"/>
-                    <MenuItem x:Name="Triangular_FFT_Window_Type" Header="Triangular" IsCheckable="True" IsChecked="False" Click="Triangular_FFT_Window_Type_Click"/>
-                </MenuItem>
-                <MenuItem Header="FFT Average" IsCheckable="False" IsChecked="False">
-                    <MenuItem Header="Enable" IsCheckable="True" IsChecked="{Binding FFT_Average_IsEnabled, Mode=TwoWay}"/>
-                    <MenuItem Header="Value" IsCheckable="False" IsChecked="False">
-                        <mah:NumericUpDown Value="{Binding FFT_Average_Value, Mode=TwoWay}" Interval="1" InterceptMouseWheel="True" Minimum="2" Maximum="100" Width="120" Margin="5,0,0,0"/>
-                    </MenuItem>
-                </MenuItem>
+                <MenuItem x:Name="Window_Type_Menu" Header="Window Type"/>
+                <MenuItem x:Name="FFT_Length_Menu" Header="FFT Length"/>
+                <MenuItem x:Name="FFT_Average_Menu" Header="FFT Average"/>
                 <MenuItem Header="Interpolation" IsCheckable="False">
                     <MenuItem Header="Enable" IsCheckable="True" IsChecked="{Binding Apply_Interpolation, Mode=TwoWay}"/>
                     <MenuItem Header="Type" IsCheckable="False">

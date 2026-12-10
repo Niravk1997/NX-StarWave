@@ -963,8 +963,8 @@
                                                             <ComboBoxItem Content="Lanczos Periodic"/>
                                                             <ComboBoxItem Content="Cosine"/>
                                                             <ComboBoxItem Content="Cosine Periodic"/>
-                                                            <ComboBoxItem Content="Waveform"/>
                                                             <ComboBoxItem Content="Triangular"/>
+                                                            <ComboBoxItem Content="Flat Top"/>
                                                         </ComboBox>
                                                     </StackPanel>
                                                     <Label Grid.Row="2" Content="Show Phase"/>

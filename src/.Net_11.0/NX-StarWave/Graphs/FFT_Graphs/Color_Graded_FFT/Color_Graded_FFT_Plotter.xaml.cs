@@ -32,18 +32,12 @@ namespace Color_Graded_FFT
 
         //Persistence engine: hit counts in a fixed Rows x Columns grid, independent of FFT size
         private readonly Persistence_Spectrum Persistence = new Persistence_Spectrum();
-        private readonly Fast_Spectrum Spectrum_Calculator = new Fast_Spectrum();
         private int[] FFT_Hitmap_Pixels = new int[0];
         private int[] Palette_ARGB = new int[256];
 
         //Live trace (latest spectrum drawn on top of the persistence display)
         private double[] Live_Trace_X = new double[] { 0, 1 };
         private double[] Live_Trace_Y = new double[] { 0, 0 };
-
-        //Cached FFT window, rebuilt only when the window type or record length changes
-        private double[] Cached_Window;
-        private int Cached_Window_Type = -1;
-        private int Cached_Window_Length = -1;
 
         //Rendering: all queued acquisitions are accumulated, the display is redrawn at most ~30 times per second
         private const double Minimum_Render_Interval_s = 1.0 / 30.0;
@@ -71,7 +65,7 @@ namespace Color_Graded_FFT
             this.Y_AXIS_Units_Custom = Y_AXIS_Units_Custom;
             dB_Select_Menu_Header = "dB" + Y_AXIS_Units_Custom + " rms";
             Linear_Select_Menu_Header = "Linear " + Y_AXIS_Units_Custom + "rms";
-            Initialize_FFT_Averaging();
+            Initialize_FFT_Menus();
             Graph_RightClick_Menu();
             Update_Window_Title(Title);
             Setup_Interpolation();
@@ -201,48 +195,13 @@ namespace Color_Graded_FFT
         {
             (Total_Time, Start_Time, Stop_Time, Channel_Info) = (CH.Total_Time, CH.Start_Time, CH.Stop_Time, CH.Channel_Info);
 
-            if (Data_Points != CH.Data_Points || Magnitude.Length != CH.Data_Points / 2)
-            {
-                Data_Points = CH.Data_Points;
-                FFT_Size = Data_Points / 2;
-                Magnitude = new double[Data_Points / 2];
-                Frequency = new double[Data_Points / 2];
-                SampleRate = 0;
-                Reinitialize_FFT_Hitmap = true;
-            }
-
-            //Frequency axis only changes when the record length or sample rate changes
-            double New_SampleRate = Data_Points / Total_Time;
-            if (New_SampleRate != SampleRate || Frequency.Length != Data_Points / 2)
-            {
-                SampleRate = New_SampleRate;
-                if (Frequency.Length != Data_Points / 2) Frequency = new double[Data_Points / 2];
-                double Bin_Width = SampleRate / Data_Points;
-                for (int i = 0; i < Frequency.Length; i++) Frequency[i] = Bin_Width * i;
-                Reinitialize_FFT_Hitmap = true;
-            }
-            if (Magnitude.Length != Data_Points / 2) Magnitude = new double[Data_Points / 2];
-
-            double[] Window = Get_FFT_Window();
-            Spectrum_Calculator.Compute(CH.Y_Data.AsSpan(0, Data_Points), Window, FFT_Window_Gain_Correction, Magnitude);
-            if (Magnitude_dBVrms)
-            {
-                for (int i = 0; i < Magnitude.Length; i++) Magnitude[i] = Spectrum_Scaling.To_dB(Magnitude[i]);
-            }
-
-            if (FFT_Average_IsEnabled)
-            {
-                //Average in linear power (RMS averaging); averaging dB values directly biases noise low
-                Spectrum_Scaling.To_Power(Magnitude, Data_Points / 2, Magnitude_dBVrms);
-                FFT_Average.Add_Waveform_to_Waveform_2D_Array(Frequency, Magnitude, Data_Points / 2, FFT_Average_Value);
-                (double[] Frequency_Average_Waveform, double[] Magnitude_Average_Waveform) = FFT_Average.Averaged_Waveform();
-                Array.Copy(Magnitude_Average_Waveform, Magnitude, Data_Points / 2);
-                Spectrum_Scaling.From_Power(Magnitude, Data_Points / 2, Magnitude_dBVrms);
-            }
+            Data_Points = CH.Data_Points;
+            Compute_Spectrum(CH);
 
             double[] Draw_Frequency = Frequency;
             double[] Draw_Magnitude = Magnitude;
-            if (Apply_Interpolation)
+            bool interpolate = Apply_Interpolation && FFT_Bins <= FFT_Shared.Spectrum_View.Interpolation_Limit;
+            if (interpolate)
             {
                 Apply_Selected_Interploation_Data();
                 Draw_Frequency = Interpolated_Frequency;
@@ -250,10 +209,10 @@ namespace Color_Graded_FFT
             }
             else
             {
-                FFT_Size = Data_Points / 2;
+                FFT_Size = FFT_Bins;
             }
 
-            FFT_Min_Max_Updater(Draw_Magnitude);
+            if (interpolate) FFT_Min_Max_Updater(Draw_Magnitude);
 
             if (Draw_Frequency[Draw_Frequency.Length - 1] != FFT_Maximum_Frequency)
             {
@@ -271,15 +230,36 @@ namespace Color_Graded_FFT
 
             if (Show_Live_Trace)
             {
-                if (Live_Trace_Pending_X == null || Live_Trace_Pending_X.Length != Draw_Frequency.Length)
+                // Long spectra: the highest bin of each of 4096 groups (the persistence grid is ~1000 columns anyway)
+                int count = Math.Min(Draw_Frequency.Length, Draw_Magnitude.Length);
+                int n = count;
+                if (count > FFT_Shared.Spectrum_View.Direct_Limit)
                 {
-                    Live_Trace_Pending_X = new double[Draw_Frequency.Length];
-                    Live_Trace_Pending_Y = new double[Draw_Frequency.Length];
+                    if (Live_Trace_Index.Length < 8194) Live_Trace_Index = new int[8194];
+                    n = Spectrum_Display.Peak_Indices(Draw_Magnitude, 0, count - 1, 4096, Live_Trace_Index);
                 }
-                Array.Copy(Draw_Frequency, Live_Trace_Pending_X, Draw_Frequency.Length);
-                Array.Copy(Draw_Magnitude, Live_Trace_Pending_Y, Draw_Magnitude.Length);
+                if (Live_Trace_Pending_X == null || Live_Trace_Pending_X.Length != n)
+                {
+                    Live_Trace_Pending_X = new double[n];
+                    Live_Trace_Pending_Y = new double[n];
+                }
+                if (n == count)
+                {
+                    Array.Copy(Draw_Frequency, Live_Trace_Pending_X, n);
+                    Array.Copy(Draw_Magnitude, Live_Trace_Pending_Y, n);
+                }
+                else
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        Live_Trace_Pending_X[i] = Draw_Frequency[Live_Trace_Index[i]];
+                        Live_Trace_Pending_Y[i] = Draw_Magnitude[Live_Trace_Index[i]];
+                    }
+                }
             }
         }
+
+        private int[] Live_Trace_Index = new int[0];
 
         private double[] Live_Trace_Pending_X;
         private double[] Live_Trace_Pending_Y;
@@ -326,10 +306,13 @@ namespace Color_Graded_FFT
 
         private static double Percentile(double[] Values, double Fraction)
         {
-            var Sorted = Values.Where(v => !double.IsNaN(v)).ToArray();
-            if (Sorted.Length == 0) return 0;
-            Array.Sort(Sorted);
-            return Sorted[(int)Math.Clamp(Fraction * (Sorted.Length - 1), 0, Sorted.Length - 1)];
+            // Long spectra: a strided sample of ~1M bins is plenty for a display floor (sorting 250M values is not)
+            int step = Math.Max(1, Values.Length / (1 << 20));
+            var Sorted = new System.Collections.Generic.List<double>(Values.Length / step + 1);
+            for (int i = 0; i < Values.Length; i += step) if (!double.IsNaN(Values[i])) Sorted.Add(Values[i]);
+            if (Sorted.Count == 0) return 0;
+            Sorted.Sort();
+            return Sorted[(int)Math.Clamp(Fraction * (Sorted.Count - 1), 0, Sorted.Count - 1)];
         }
 
         private static double Nice_Ceiling(double Value)
@@ -337,19 +320,6 @@ namespace Color_Graded_FFT
             if (!(Value > 0)) return 1;
             double Step = Math.Pow(10, Math.Floor(Math.Log10(Value)));
             return Math.Ceiling(Value / Step) * Step;
-        }
-
-        private double[] Get_FFT_Window()
-        {
-            if (FFT_Window_Type != Cached_Window_Type || Data_Points != Cached_Window_Length)
-            {
-                (bool isWindow, double[] Window_data) = FFT_Window_Array_Generate();
-                Cached_Window = isWindow ? Window_data : null;
-                FFT_Window_Gain_Correction = isWindow ? Window_data.Length / Window_data.Sum() : 1;
-                Cached_Window_Type = FFT_Window_Type;
-                Cached_Window_Length = Data_Points;
-            }
-            return Cached_Window;
         }
 
         private void FFT_Min_Max_Updater(double[] Values)

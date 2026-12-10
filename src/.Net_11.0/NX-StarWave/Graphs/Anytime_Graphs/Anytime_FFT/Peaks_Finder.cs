@@ -63,9 +63,10 @@ namespace Anytime_FFT
         {
             int Local_WindowSize = Peak_Window_Size;
             double Local_Peak_Reference_Level = Peak_Reference_Level;
-            IEnumerable<Tuple<int, double>> Peaks = LocalMaxima(Magnitude, Local_WindowSize, Local_Peak_Reference_Level);
-            Peaks.OrderByDescending(x => x.Item2);
-            int Total_Peaks_Found = Peaks.Count();
+            // One pass over the whole spectrum, largest peaks first (no LINQ window scan: 250M-bin spectra)
+            int[] Peak_Index = new int[10];
+            int Total_Peaks_Found = NX_StarWave.Signal_Processing.Peak_Search.Find_Peaks(Magnitude, 0, Magnitude.Length, Local_WindowSize, Local_Peak_Reference_Level, 10, Peak_Index);
+            IEnumerable<Tuple<int, double>> Peaks = Enumerable.Range(0, Total_Peaks_Found).Select(j => Tuple.Create(Peak_Index[j], Magnitude[Peak_Index[j]]));
             Total_Peaks = Total_Peaks_Found;
 
             if (Total_Peaks_Found >= 1)

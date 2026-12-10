@@ -22,10 +22,10 @@ namespace FFT
             if (Calculate_Phase)
             {
                 double[] X_Local;
-                (X_Local, Phase) = Interpolation.Interpolation_Results(Frequency, Phase, Interpolation_Resample_Factor, Frequency[0], Frequency[((int)Data_Points / 2) - 1], (int)Data_Points / 2);
+                (X_Local, Phase) = Interpolation.Interpolation_Results(Frequency, Phase, Interpolation_Resample_Factor, Frequency[0], Frequency[FFT_Bins - 1], FFT_Bins);
             }
-            (Frequency, Magnitude) = Interpolation.Interpolation_Results(Frequency, Magnitude, Interpolation_Resample_Factor, Frequency[0], Frequency[((int)Data_Points / 2) - 1], (int)Data_Points / 2);
-            FFT_Size = (Data_Points / 2) * Interpolation_Resample_Factor;
+            (Frequency, Magnitude) = Interpolation.Interpolation_Results(Frequency, Magnitude, Interpolation_Resample_Factor, Frequency[0], Frequency[FFT_Bins - 1], FFT_Bins);
+            FFT_Size = FFT_Bins * Interpolation_Resample_Factor;
         }
 
         private void Set_LinearSplineInterpolation_Click(object sender, RoutedEventArgs e)

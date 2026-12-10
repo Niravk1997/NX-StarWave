@@ -15,6 +15,9 @@ void Check(string name, bool ok, string detail = "")
     Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {name}{(detail.Length > 0 ? "  (" + detail + ")" : "")}");
     if (!ok) failures++;
 }
+
+// Full 500M-point size on its own (needs ~5 GB in one block, so it runs in a fresh process)
+if (args.Contains("--huge")) { DSP_Tests.Huge(Check); return failures == 0 ? 0 : 1; }
 bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
 
 // ---------- Tektronix WFMPre / CURVE parsing ----------
@@ -87,60 +90,6 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
     Check("expected byte count matches CURVE length", expected == Curve(2, N, i => 0, false).Count, $"{expected}");
 }
 
-// ---------- Spectrum scaling (same math as every FFT window) ----------
-double[] Spectrum(double[] signal, double[] window, out double gain)
-{
-    int n = signal.Length;
-    gain = window.Length / window.Sum();
-    var mag = new double[n / 2];
-    for (int k = 0; k < n / 2; k++)
-    {
-        Complex s = 0;
-        for (int i = 0; i < n; i++) s += signal[i] * window[i] * Complex.Exp(new Complex(0, -2 * Math.PI * k * i / n));
-        mag[k] = Spectrum_Scaling.Bin_Rms(k, n, gain, s.Magnitude);
-    }
-    return mag;
-}
-{
-    int n = 1024; double fs = 1024;
-    var rect = Enumerable.Repeat(1.0, n).ToArray();
-    var hann = Enumerable.Range(0, n).Select(i => 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / n)).ToArray();
-    // 0.5 V DC + 1 Vrms sine at bin 64
-    var sig = Enumerable.Range(0, n).Select(i => 0.5 + Math.Sqrt(2) * Math.Sin(2 * Math.PI * 64 * i / fs)).ToArray();
-
-    var m = Spectrum(sig, rect, out _);
-    Check("DC bin reads 0.5 V (was 0.707 V before fix)", Near(m[0], 0.5, 1e-9), $"{m[0]:F6}");
-    Check("1 Vrms tone reads 1 Vrms / 0 dBV", Near(m[64], 1.0, 1e-9) && Near(Spectrum_Scaling.To_dB(m[64]), 0, 1e-7), $"{m[64]:F6}");
-
-    var mh = Spectrum(sig, hann, out _);
-    Check("Hann window: tone amplitude corrected", Near(mh[64], 1.0, 1e-9), $"{mh[64]:F6}");
-
-    Check("silence gives a finite dB value", double.IsFinite(Spectrum_Scaling.To_dB(0)), $"{Spectrum_Scaling.To_dB(0)} dB");
-}
-
-// ---------- Power averaging vs dB averaging ----------
-{
-    var rng = new Random(1);
-    int bins = 4000, frames = 64;
-    var sumDb = new double[bins]; var sumPow = new double[bins];
-    for (int f = 0; f < frames; f++)
-        for (int b = 0; b < bins; b++)
-        {
-            // Rayleigh-distributed magnitude with 1 Vrms mean power (white-noise FFT bin)
-            double re = Gaussian(rng) / Math.Sqrt(2), im = Gaussian(rng) / Math.Sqrt(2);
-            double db = Spectrum_Scaling.To_dB(Math.Sqrt(re * re + im * im));
-            sumDb[b] += db;
-            var one = new[] { db }; Spectrum_Scaling.To_Power(one, 1, true); sumPow[b] += one[0];
-        }
-    double oldAvg = sumDb.Average() / frames;
-    var avgPow = sumPow.Select(p => p / frames).ToArray(); Spectrum_Scaling.From_Power(avgPow, bins, true);
-    double newAvg = avgPow.Average();
-    Check("power averaging reads true noise level (0 dB)", Near(newAvg, 0, 0.1), $"new {newAvg:F2} dB vs old dB-averaging {oldAvg:F2} dB");
-}
-
-var rt = new[] { 1.234, 0.001 }; Spectrum_Scaling.To_Power(rt, 2, false); Spectrum_Scaling.From_Power(rt, 2, false);
-Check("linear power round trip", Near(rt[0], 1.234, 1e-12) && Near(rt[1], 0.001, 1e-15));
-
 // ---------- Mixed_Radix_FFT vs MathNet on many lengths ----------
 {
     var sizes = Enumerable.Range(1, 300).Concat(new[] { 500, 1000, 2500, 5000, 15000, 50000, 130000, 1024, 4096, 65536, 7919, 100003, 2 * 7919, 3 * 67, 1_000_000 }).ToList();
@@ -181,25 +130,8 @@ Check("linear power round trip", Near(rt[0], 1.234, 1e-12) && Near(rt[1], 0.001,
     }
 }
 
-// ---------- Fast_Spectrum (real FFT, reused buffers) matches the original complex-FFT path ----------
-foreach (int n in new[] { 1000, 1001, 4096, 130000, 7919 })
-{
-    var rng = new Random(n);
-    var x = Enumerable.Range(0, n).Select(i => Math.Sin(2 * Math.PI * 37.3 * i / n) + 0.3 * rng.NextDouble()).ToArray();
-    foreach (bool windowed in new[] { false, true })
-    {
-        double[] w = windowed ? MathNet.Numerics.Window.Hann(n) : null;
-        double gain = windowed ? n / w.Sum() : 1;
-        var expected = new double[n / 2];
-        var c = x.Select((v, i) => new Complex(windowed ? v * w[i] : v, 0)).ToArray();
-        Fourier.Forward(c, FourierOptions.NoScaling);
-        for (int k = 0; k < n / 2; k++) expected[k] = Spectrum_Scaling.Bin_Rms(k, n, gain, c[k].Magnitude);
-        var got = new double[n / 2];
-        new Fast_Spectrum().Compute(x, w, gain, got);
-        double err = expected.Zip(got, (a, b) => Math.Abs(a - b)).Max();
-        Check($"Fast_Spectrum matches complex FFT (N={n}, {(windowed ? "Hann" : "rect")})", err < 1e-9, $"max error {err:E1}");
-    }
-}
+// ---------- shared spectrum library (every FFT window) ----------
+DSP_Tests.Run((n, ok, d) => Check(n, ok, d));
 
 // ---------- Persistence_Spectrum (color graded display) ----------
 {
@@ -303,8 +235,6 @@ Scope_Display_Tests.Run((n, ok, d) => Check(n, ok, d));
 Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} check(s) failed.");
 return failures == 0 ? 0 : 1;
 
-static double Gaussian(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
-
 static class Extra
 {
     // Scope-like case: a 0.27 cycles/sample tone, only ~3.7 samples per period, 40-point record, x10 interpolation
@@ -338,21 +268,51 @@ static class Extra
 
     public static void Benchmark()
     {
-        Console.WriteLine("FFT of one record (ms), MathNet complex FFT vs new Fast_Spectrum (real input):");
-        foreach (int len in new[] { 5000, 15000, 50000, 130000, 500000, 1_000_000 })
+        Console.WriteLine("Spectrum of one record (ms): MathNet complex FFT + per-frame arrays (old windows) vs Spectrum_Processor (Hann, dB):");
+        foreach (int len in new[] { 5000, 15000, 50000, 130000, 500000, 1_000_000, 4_000_000 })
         {
             var x = Enumerable.Range(0, len).Select(i => Math.Sin(i * 0.01)).ToArray();
-            var c = new Complex[len]; var outp = new double[len / 2]; var fs = new Fast_Spectrum();
-            fs.Compute(x, null, 1, outp); for (int i = 0; i < len; i++) c[i] = x[i]; Fourier.Forward(c, FourierOptions.NoScaling);
-            var t = Stopwatch.StartNew(); for (int r = 0; r < 3; r++) { for (int i = 0; i < len; i++) c[i] = x[i]; Fourier.Forward(c, FourierOptions.NoScaling); } double mn = t.Elapsed.TotalMilliseconds / 3;
-            t.Restart(); for (int r = 0; r < 3; r++) fs.Compute(x, null, 1, outp); double nw = t.Elapsed.TotalMilliseconds / 3;
-            Console.WriteLine($"  N={len,9:N0}  MathNet {mn,7:F1}   new {nw,6:F1}   ({mn / nw:F0}x)");
+            var sp = new Spectrum_Processor(); var set = Spectrum_Settings.Default with { Window = Spectrum_Window.Hann };
+            sp.Process(x, 1e-9, 0, set); sp.Process(x, 1e-9, 0, set); // both result buffers allocated
+            int reps = len > 1_000_000 ? 2 : 5;
+            // new path first, so the old path's worker-thread garbage is not counted against it
+            long a0 = GC.GetTotalAllocatedBytes(true);
+            var t = Stopwatch.StartNew(); for (int r = 0; r < reps; r++) sp.Process(x, 1e-9, 0, set); double new_ms = t.Elapsed.TotalMilliseconds / reps;
+            double new_mb = (GC.GetTotalAllocatedBytes(true) - a0) / 1e6 / reps;
+            a0 = GC.GetTotalAllocatedBytes(true);
+            t.Restart();
+            for (int r = 0; r < reps; r++)
+            {
+                var w = MathNet.Numerics.Window.Hann(len); double g = len / w.Sum();
+                var c = new Complex[len]; for (int i = 0; i < len; i++) c[i] = new Complex(x[i] * w[i], 0);
+                Fourier.Forward(c, FourierOptions.NoScaling);
+                var mag = new double[len / 2]; var fr = new double[len / 2];
+                for (int i = 0; i < len / 2; i++) { double a = c[i].Magnitude * g / len * (i == 0 ? 1 : Math.Sqrt(2)); mag[i] = 20 * Math.Log10(Math.Max(a, 1e-20)); fr[i] = i; }
+            }
+            double old_ms = t.Elapsed.TotalMilliseconds / reps; double old_mb = (GC.GetTotalAllocatedBytes(true) - a0) / 1e6 / reps;
+            Console.WriteLine($"  N={len,9:N0}  old {old_ms,7:F1} ms {old_mb,6:F0} MB/frame   new {new_ms,6:F1} ms {new_mb,5:F1} MB/frame   ({old_ms / new_ms:F1}x)");
+        }
+
+        Console.WriteLine("Averaging 100 spectra of a 1M-point record: old N x K arrays vs progressive average:");
+        {
+            int bins = 500_000, K = 100;
+            long m0 = GC.GetTotalMemory(true);
+            var keep = new double[K, bins]; var keepf = new double[K, bins];
+            long old_bytes = GC.GetTotalMemory(true) - m0;
+            var spec = new double[bins]; for (int i = 0; i < bins; i++) spec[i] = i % 7;
+            var t = Stopwatch.StartNew();
+            for (int f = 0; f < 5; f++) { var sum = new double[bins]; for (int k = 0; k < K; k++) for (int i = 0; i < bins; i++) sum[i] += keep[k, i]; }
+            double old_ms = t.Elapsed.TotalMilliseconds / 5;
+            GC.KeepAlive(keep); GC.KeepAlive(keepf);
+            var avg = new Spectrum_Averager();
+            t.Restart(); for (int f = 0; f < 5; f++) avg.Apply(spec, Spectrum_Average_Mode.Power_Average, K); double new_ms = t.Elapsed.TotalMilliseconds / 5;
+            Console.WriteLine($"  old {old_bytes / 1e6:F0} MB, {old_ms:F0} ms/frame   new {bins * 8 / 1e6:F0} MB, {new_ms:F1} ms/frame");
         }
 
         int n = 1_000_000, frames = 10, half = n / 2;
         var rng = new Random(1);
         var waves = Enumerable.Range(0, 3).Select(f => Make_Waveform(n, f, rng)).ToArray();
-        var hann = MathNet.Numerics.Window.Hann(n); double gain = n / hann.Sum();
+        var hann = MathNet.Numerics.Window.Hann(n);
 
         // ---- old path: complex FFT + per-frame allocations + window regenerated + double?[100, N/2] hit map ----
         long memBefore = GC.GetTotalMemory(true);
@@ -366,22 +326,21 @@ static class Extra
             var c = new Complex[n]; for (int i = 0; i < n; i++) c[i] = new Complex(y[i], 0);
             Fourier.Forward(c, FourierOptions.NoScaling);
             var mag = new double[half];
-            for (int i = 0; i < half; i++) mag[i] = Spectrum_Scaling.To_dB(Spectrum_Scaling.Bin_Rms(i, n, g, c[i].Magnitude));
+            for (int i = 0; i < half; i++) mag[i] = Spectrum_Scaling.To_dB(c[i].Magnitude * g / n * (i == 0 ? 1 : Math.Sqrt(2)));
             for (int i = 0; i < half; i++) { int v = (int)((mag[i] + 160) / 170 * 100); if (v >= 0 && v < 100) oldMap[v, i] = (oldMap[v, i] ?? 0) + 1; }
             for (int i = 0; i < half; i++) for (int j = 0; j < 100; j++) oldMap[j, i] = oldMap[j, i] * 0.72; // decay pass
         }
         double oldMs = sw.Elapsed.TotalMilliseconds / frames;
 
         // ---- new path ----
-        var fast = new Fast_Spectrum(); var rms = new double[half];
+        var proc = new Spectrum_Processor(); var hann_set = Spectrum_Settings.Default with { Window = Spectrum_Window.Hann };
         var p = new Persistence_Spectrum(); p.Configure(1000, 400, 0, 0.5, -160, 10);
         var intensity = new double?[400, 1000];
         sw.Restart();
         for (int f = 0; f < frames; f++)
         {
-            fast.Compute(waves[f % 3], hann, gain, rms);
-            for (int i = 0; i < half; i++) rms[i] = Spectrum_Scaling.To_dB(rms[i]);
-            p.Add_Spectrum(rms, 0, 1.0 / n);
+            var r = proc.Process(waves[f % 3], 1.0, 0, hann_set);
+            p.Add_Spectrum(r.Magnitude, 0, 1.0 / n);
             p.Decay(0.03, 1.0);
         }
         double newMs = sw.Elapsed.TotalMilliseconds / frames;
@@ -399,8 +358,7 @@ static class Extra
     public static void Preview(string path)
     {
         int n = 20000; var rng = new Random(2);
-        var fast = new Fast_Spectrum(); var rms = new double[n / 2];
-        var hann = MathNet.Numerics.Window.BlackmanHarris(n); double gain = n / hann.Sum();
+        var proc = new Spectrum_Processor(); var bh = Spectrum_Settings.Default with { Window = Spectrum_Window.Blackman_Harris };
         var p = new Persistence_Spectrum(); p.Configure(900, 360, 0, 0.5, -180, 10);
         for (int f = 0; f < 400; f++)
         {
@@ -412,9 +370,7 @@ static class Extra
                 y[i] = Math.Sin(2 * Math.PI * 0.05 * i) + 0.3 * Math.Sin(2 * Math.PI * 0.10 * i)
                      + 0.01 * Math.Sin(2 * Math.PI * hop * i) + 0.003 * Math.Sin(2 * Math.PI * drift * i)
                      + (rare ? 0.05 * Math.Sin(2 * Math.PI * 0.44 * i) : 0) + 2e-5 * (rng.NextDouble() + rng.NextDouble() - 1) * 3;
-            fast.Compute(y, hann, gain, rms);
-            for (int i = 0; i < rms.Length; i++) rms[i] = Spectrum_Scaling.To_dB(rms[i]);
-            p.Add_Spectrum(rms, 0, 1.0 / n);
+            p.Add_Spectrum(proc.Process(y, 1.0, 0, bh).Magnitude, 0, 1.0 / n);
         }
         var pal = Enumerable.Range(0, 256).Select(i => { var (R, G, B) = Persistence_Palette.Color_At((byte)i); return unchecked((int)0xFF000000) | (R << 16) | (G << 8) | B; }).ToArray();
         var px = new int[360 * 900]; p.Fill_Pixels(px, pal, true);

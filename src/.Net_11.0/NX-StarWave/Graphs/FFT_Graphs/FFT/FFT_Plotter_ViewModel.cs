@@ -182,20 +182,6 @@ namespace FFT
             }
         }
 
-        private bool _FFT_Average_IsEnabled = false;
-        public bool FFT_Average_IsEnabled
-        {
-            get { return _FFT_Average_IsEnabled; }
-            set
-            {
-                _FFT_Average_IsEnabled = value;
-                if (value == false)
-                {
-                    FFT_Average.Reset();
-                }
-                NotifyPropertyChanged("FFT_Average_IsEnabled");
-            }
-        }
 
         private int FFT_Size_ = 250;
         public int FFT_Size

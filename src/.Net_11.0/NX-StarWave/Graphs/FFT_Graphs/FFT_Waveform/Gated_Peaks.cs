@@ -294,15 +294,12 @@ namespace FFT_Waveform
                 int Gated_Arrays_DataPoints_Count = (Gated_Stop_Index - Gated_Start_Index) + 1;
                 if (Gated_Arrays_DataPoints_Count > 1)
                 {
-                    double[] Gated_X_Array = new double[Gated_Arrays_DataPoints_Count];
-                    double[] Gated_Y_Array = new double[Gated_Arrays_DataPoints_Count];
-
-                    Array.Copy(X_Waveform_Values, Gated_Start_Index, Gated_X_Array, 0, Gated_Arrays_DataPoints_Count);
-                    Array.Copy(Y_Waveform_Values, Gated_Start_Index, Gated_Y_Array, 0, Gated_Arrays_DataPoints_Count);
-
-                    IEnumerable<Tuple<int, double>> Peaks = G_LocalMaxima(Gated_Y_Array, Peak_Window_Size, Peak_Reference_Level);
-                    Peaks.OrderByDescending(x => x.Item2);
-                    int Total_Peaks_Found = Peaks.Count();
+                    // Search the gate in place (no copies), largest peaks first
+                    double[] Gated_X_Array = X_Waveform_Values;
+                    int[] Peak_Index = new int[10];
+                    int Total_Peaks_Found = NX_StarWave.Signal_Processing.Peak_Search.Find_Peaks(Y_Waveform_Values, Gated_Start_Index, Gated_Start_Index + Gated_Arrays_DataPoints_Count,
+                        Peak_Window_Size, Peak_Reference_Level, 10, Peak_Index);
+                    IEnumerable<Tuple<int, double>> Peaks = Enumerable.Range(0, Total_Peaks_Found).Select(j => Tuple.Create(Peak_Index[j], Y_Waveform_Values[Peak_Index[j]]));
 
                     if (Total_Peaks_Found > 0)
                     {

@@ -83,6 +83,14 @@ namespace NX_StarWave.Signal_Processing
             int last = Math.Min(magnitude.Length - 1, (int)Math.Ceiling((Frequency_Max - first_Bin_Hz) / bin_Width_Hz) + 1);
             if (first >= last) return;
 
+            if (last - first > 8L * Columns)
+            {
+                // Many bins per column (long FFTs: up to 250M bins): each column's extent is the min..max of the bins in
+                // it plus its two neighbours (the joining segments), found in parallel instead of drawing every segment
+                Add_Dense(magnitude, first, last, first_Bin_Hz, bin_Width_Hz, x_Scale, y_Scale);
+                goto count_hits;
+            }
+
             double prev_X = (first_Bin_Hz + first * bin_Width_Hz - Frequency_Min) * x_Scale;
             double prev_Y = To_Row(magnitude[first], y_Scale);
 
@@ -95,6 +103,7 @@ namespace NX_StarWave.Signal_Processing
                 prev_Y = y;
             }
 
+            count_hits:
             //Each column the trace passed through gets one hit per covered cell (a cell counts once per spectrum)
             int columns = Columns;
             int max_Row = Rows - 1;
@@ -110,6 +119,36 @@ namespace NX_StarWave.Signal_Processing
                 }
             }
             Spectra_Count++;
+        }
+
+        private unsafe void Add_Dense(ReadOnlySpan<double> magnitude, int first, int last, double first_Bin_Hz, double bin_Width_Hz, double x_Scale, double y_Scale)
+        {
+            fixed (double* p = magnitude)
+            {
+                IntPtr ptr = (IntPtr)p;
+                void Column(int c)
+                {
+                    double* m = (double*)ptr;
+                    double f0 = Frequency_Min + c / x_Scale, f1 = Frequency_Min + (c + 1) / x_Scale;
+                    long i0 = (long)Math.Ceiling((f0 - first_Bin_Hz) / bin_Width_Hz) - 1;
+                    long i1 = (long)Math.Ceiling((f1 - first_Bin_Hz) / bin_Width_Hz);
+                    i0 = Math.Max(i0, first);
+                    i1 = Math.Min(i1, last);
+                    if (i1 < i0) return;
+                    double max = double.NegativeInfinity, min = double.PositiveInfinity;
+                    for (long i = i0; i <= i1; i++)
+                    {
+                        double v = m[i];
+                        if (v > max) max = v;
+                        if (v < min) min = v;
+                    }
+                    if (max < min) return; // all NaN
+                    Column_Top[c] = (float)To_Row(max, y_Scale);
+                    Column_Bottom[c] = (float)To_Row(min, y_Scale);
+                }
+                if (last - first > 1 << 20) System.Threading.Tasks.Parallel.For(0, Columns, Column);
+                else for (int c = 0; c < Columns; c++) Column(c);
+            }
         }
 
         private double To_Row(double value, double y_Scale)

@@ -15,8 +15,6 @@ namespace Anytime_FFT
                 Phase = null;
                 FFT_Waveform = null;
                 Phase_Waveform = null;
-                X_Waveform_Values = null;
-                Y_Waveform_Values = null;
                 Functions = null;
                 Output_Log = null;
                 this.Close();

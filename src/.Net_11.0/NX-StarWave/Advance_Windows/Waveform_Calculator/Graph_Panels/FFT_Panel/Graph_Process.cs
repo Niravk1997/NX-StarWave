@@ -8,6 +8,9 @@ namespace FFT_Panel
         private ScottPlot.Plottable.SignalPlotXY Expression_FFT;
         private ScottPlot.Plottable.SignalPlotXY Expression_Phase;
 
+        // Draws the spectrum (decimated for the visible range above 1M bins)
+        private FFT_Shared.Spectrum_View FFT_View;
+
         private void FFT_Plot_Initialize()
         {
             if (ControlzEx.Theming.ThemeManager.Current.DetectTheme().BaseColorScheme.Equals("Dark"))
@@ -48,6 +51,7 @@ namespace FFT_Panel
                     Graph.Plot.YAxis2.Label("Phase (Radians)");
                 }
             }
+            FFT_View = new FFT_Shared.Spectrum_View(Graph, Expression_FFT, Expression_Phase);
             Initialize_Error_Annotation();
             Graph.Refresh();
         }
@@ -56,17 +60,7 @@ namespace FFT_Panel
         {
             try
             {
-                Expression_FFT.MaxRenderIndex = 0;
-                Expression_FFT.Xs = Frequency;
-                Expression_FFT.Ys = Magnitude;
-                Expression_FFT.MaxRenderIndex = Frequency.Length - 1;
-                if (Show_Phase)
-                {
-                    Expression_Phase.MaxRenderIndex = 0;
-                    Expression_Phase.Xs = Frequency;
-                    Expression_Phase.Ys = Phase;
-                    Expression_Phase.MaxRenderIndex = Frequency.Length - 1;
-                }
+                FFT_View.Show(Frequency, Magnitude, Show_Phase ? Phase : null, AutoAxis_MenuItem.IsChecked == true);
                 if (AutoAxis_MenuItem.IsChecked == true)
                 {
                     Graph.Plot.AxisAuto();

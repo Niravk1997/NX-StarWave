@@ -1,19 +1,14 @@
-﻿using MahApps.Metro.Controls;
+﻿using FFT_Shared;
+using MahApps.Metro.Controls;
+using NX_StarWave.Signal_Processing;
+using NX_StarWave.Waveform_Model_Classes;
+using System;
 using System.Windows;
 
 namespace FFT_Waveform
 {
     public partial class FFT_Waveform_Plotter : MetroWindow
     {
-        //FFT Window Type Selected
-        private int FFT_Window_Type;
-
-        //FFT Window Gain Correction
-        private double FFT_Window_Gain_Correction = 1;
-
-        //Selects if dBVrms is selected or not;
-        private bool Magnitude_dBVrms = true;
-
         //Select whether to show oscilloscope's Voltage data or fft window data
         private bool Show_Oscilloscope_Data = true;
 
@@ -33,7 +28,7 @@ namespace FFT_Waveform
 
         private void Y_AXIS_dbV_Click(object sender, RoutedEventArgs e)
         {
-            Magnitude_dBVrms = true;
+            Set_Spectrum_Options(Spectrum_Options with { Units = Spectrum_Units.dB_rms });
             Y_AXIS_dbV.IsChecked = true;
             Y_AXIS_V.IsChecked = false;
             Y_AXIS_Units = "dB";
@@ -45,7 +40,7 @@ namespace FFT_Waveform
 
         private void Y_AXIS_V_Click(object sender, RoutedEventArgs e)
         {
-            Magnitude_dBVrms = false;
+            Set_Spectrum_Options(Spectrum_Options with { Units = Spectrum_Units.Linear_rms });
             Y_AXIS_dbV.IsChecked = false;
             Y_AXIS_V.IsChecked = true;
             Y_AXIS_Units = "V";
@@ -69,221 +64,76 @@ namespace FFT_Waveform
             Waveform_Show_Oscilloscope_Data.IsChecked = false;
         }
 
-        private (bool, double[]) FFT_Window_Array_Generate()
+        //---------------------------------------------------------------- spectrum (shared NX_StarWave.DSP library)
+
+        // Computes every record's spectrum; buffers are reused, results double-buffered for the graph.
+        private readonly Spectrum_Processor Spectrum = new Spectrum_Processor();
+
+        // Draws the spectrum (decimated for the visible range above 1M bins)
+        private Spectrum_View FFT_View;
+
+        // Window, length, units, averaging. Replaced as a whole on the UI thread, read by the processing thread.
+        private Spectrum_Settings Spectrum_Options = Spectrum_Settings.Default;
+
+        // Latest result (information tab)
+        private Spectrum_Result Last_Spectrum;
+
+        // Bins in the current spectrum (before display interpolation)
+        private int FFT_Bins = 250;
+
+        private double[] Phase_Zeros = new double[0];
+
+        private bool Magnitude_dBVrms => Spectrum_Options.Units == Spectrum_Units.dB_rms;
+
+        private void Initialize_FFT_Menus()
         {
-            switch (FFT_Window_Type)
-            {
-                case 0:
-                    return (false, new double[0]);
-                case 1:
-                    return (true, MathNet.Numerics.Window.Hamming((int)Data_Points));
-                case 2:
-                    return (true, MathNet.Numerics.Window.HammingPeriodic((int)Data_Points));
-                case 3:
-                    return (true, MathNet.Numerics.Window.Hann((int)Data_Points));
-                case 4:
-                    return (true, MathNet.Numerics.Window.HannPeriodic((int)Data_Points));
-                case 5:
-                    return (true, MathNet.Numerics.Window.BlackmanHarris((int)Data_Points));
-                case 6:
-                    return (true, MathNet.Numerics.Window.BlackmanNuttall((int)Data_Points));
-                case 7:
-                    return (true, MathNet.Numerics.Window.Lanczos((int)Data_Points));
-                case 8:
-                    return (true, MathNet.Numerics.Window.LanczosPeriodic((int)Data_Points));
-                case 9:
-                    return (true, MathNet.Numerics.Window.Cosine((int)Data_Points));
-                case 10:
-                    return (true, MathNet.Numerics.Window.CosinePeriodic((int)Data_Points));
-                case 11:
-                    return (true, MathNet.Numerics.Window.Triangular((int)Data_Points));
-                default:
-                    return (false, new double[0]);
-            }
+            FFT_Menus.Build(Window_Type_Menu, FFT_Length_Menu, FFT_Average_Menu, () => Spectrum_Options, Set_Spectrum_Options, this);
         }
 
-        private void Rectangular_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
+        private void Set_Spectrum_Options(Spectrum_Settings settings)
         {
-            FFT_Window_Type = 0;
-            FFT_Window_Type_Selected(0);
-            Window_Type_Label.Content = "Rectangular";
+            Spectrum_Options = settings;
+            Window_Type_Label.Content = Window_Functions.Name(settings.Window);
         }
 
-        private void Hamming_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
+        /// <summary>The menu settings plus the phase and averaging values that live in the window's own properties.</summary>
+        private Spectrum_Settings Current_Spectrum_Settings() => Spectrum_Options with
         {
-            FFT_Window_Type = 1;
-            FFT_Window_Type_Selected(1);
-            Window_Type_Label.Content = "Hamming";
-        }
+            Average_Count = Math.Max(1, FFT_Average_Value),
+            Compute_Phase = Calculate_Phase,
+            Phase_In_Degrees = isPhase_Degrees,
+            Phase_Threshold_dB = Phase_dB_Magnitude_suppression_Value,
+        };
 
-        private void Hamming_Periodic_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
+        /// <summary>Spectrum of one record into Frequency / Magnitude / Phase (no per-record allocations).</summary>
+        private void Compute_Spectrum(Channel_Waveform_Data CH)
         {
-            FFT_Window_Type = 2;
-            FFT_Window_Type_Selected(2);
-            Window_Type_Label.Content = "Hamming Periodic";
-        }
-
-        private void Hanning_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 3;
-            FFT_Window_Type_Selected(3);
-            Window_Type_Label.Content = "Hanning";
-        }
-
-        private void Hanning_Periodic_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 4;
-            FFT_Window_Type_Selected(4);
-            Window_Type_Label.Content = "Hanning Periodic";
-        }
-
-        private void Blackman_Harris_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 5;
-            FFT_Window_Type_Selected(5);
-            Window_Type_Label.Content = "Blackman Harris";
-        }
-
-        private void Blackman_Nuttall_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 6;
-            FFT_Window_Type_Selected(6);
-            Window_Type_Label.Content = "Blackman Nuttall";
-        }
-
-        private void Lanczos_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 7;
-            FFT_Window_Type_Selected(7);
-            Window_Type_Label.Content = "Lanczos";
-        }
-
-        private void Lanczos_Periodic_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 8;
-            FFT_Window_Type_Selected(8);
-            Window_Type_Label.Content = "Lanczos Periodic";
-        }
-
-        private void Cosine_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 9;
-            FFT_Window_Type_Selected(9);
-            Window_Type_Label.Content = "Cosine";
-        }
-
-        private void Cosine_Periodic_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 10;
-            FFT_Window_Type_Selected(10);
-            Window_Type_Label.Content = "Cosine Periodic";
-        }
-
-        private void Triangular_FFT_Window_Type_Click(object sender, RoutedEventArgs e)
-        {
-            FFT_Window_Type = 11;
-            FFT_Window_Type_Selected(11);
-            Window_Type_Label.Content = "Triangular";
-        }
-
-        private void FFT_Window_Type_Selected(int Selected)
-        {
-            if (Selected == 0)
-            {
-                Rectangular_FFT_Window_Type.IsChecked = true;
-            }
+            int n = Math.Min(CH.Data_Points, CH.Y_Data.Length);
+            double dt = CH.Total_Time > 0 ? CH.Total_Time / n : (n > 1 ? CH.X_Data[1] - CH.X_Data[0] : 1);
+            var r = Spectrum.Process(CH.Y_Data.AsSpan(0, n), dt, CH.Start_Time, Current_Spectrum_Settings());
+            Last_Spectrum = r;
+            Frequency = r.Frequency;
+            Magnitude = r.Magnitude;
+            if (r.Phase != null) Phase = r.Phase;
             else
             {
-                Rectangular_FFT_Window_Type.IsChecked = false;
+                if (Phase_Zeros.Length != r.Bins) Phase_Zeros = new double[r.Bins];
+                Phase = Phase_Zeros;
             }
-            if (Selected == 1)
-            {
-                Hamming_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Hamming_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 2)
-            {
-                Hamming_Periodic_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Hamming_Periodic_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 3)
-            {
-                Hanning_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Hanning_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 4)
-            {
-                Hanning_Periodic_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Hanning_Periodic_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 5)
-            {
-                Blackman_Harris_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Blackman_Harris_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 6)
-            {
-                Blackman_Nuttall_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Blackman_Nuttall_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 7)
-            {
-                Lanczos_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Lanczos_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 8)
-            {
-                Lanczos_Periodic_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Lanczos_Periodic_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 9)
-            {
-                Cosine_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Cosine_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 10)
-            {
-                Cosine_Periodic_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Cosine_Periodic_FFT_Window_Type.IsChecked = false;
-            }
-            if (Selected == 11)
-            {
-                Triangular_FFT_Window_Type.IsChecked = true;
-            }
-            else
-            {
-                Triangular_FFT_Window_Type.IsChecked = false;
-            }
+            SampleRate = r.Sample_Rate;
+            FFT_Bins = r.Bins;
+            FFT_Size = r.Bins;
+            FFT_Max = r.Max;
+            FFT_Min = r.Min;
+        }
+
+        /// <summary>Window name plus resolution bandwidth and FFT length, for the information tab.</summary>
+        private string Spectrum_Description()
+        {
+            var r = Last_Spectrum;
+            if (r == null) return Window_Functions.Name(Spectrum_Options.Window);
+            return Window_Functions.Name(r.Window) + ",  RBW " + Axis_Scale_Config.Value_SI_Prefix(r.RBW, 4) + "Hz,  "
+                + FFT_Menus.Length_Text(r) + " pt FFT" + (r.Averages > 1 ? ",  " + r.Averages + " avg" : "");
         }
     }
 }

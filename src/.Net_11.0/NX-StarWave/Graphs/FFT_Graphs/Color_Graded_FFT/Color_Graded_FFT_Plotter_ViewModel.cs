@@ -104,21 +104,6 @@ namespace Color_Graded_FFT
             }
         }
 
-        private bool _FFT_Average_IsEnabled = false;
-        public bool FFT_Average_IsEnabled
-        {
-            get { return _FFT_Average_IsEnabled; }
-            set
-            {
-                _FFT_Average_IsEnabled = value;
-                if (value == false)
-                {
-                    FFT_Average.Reset();
-                }
-                Data_Points = 0;
-                NotifyPropertyChanged("FFT_Average_IsEnabled");
-            }
-        }
 
         private bool Decay_Interval_Enable_ = true; //true = variable persistence, false = infinite persistence
         public bool Decay_Interval_Enable

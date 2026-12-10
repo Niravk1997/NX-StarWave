@@ -1,13 +1,12 @@
-﻿using AvalonDock;
+using FFT_Shared;
+using AvalonDock;
 using Axis_Scale_Config;
 using MahApps.Metro.Controls;
-using MathNet.Numerics.IntegralTransforms;
 using NX_StarWave.Misc;
 using NX_StarWave.Waveform_Model_Classes;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
-using System.Numerics;
 using System.Windows.Threading;
 
 namespace FFT_Waterfall
@@ -27,10 +26,6 @@ namespace FFT_Waterfall
         private ScottPlot.Plottable.Heatmap Waterfall_Heatmap;
         private ScottPlot.Plottable.Colorbar Waterfall_Colorbar;
 
-        //Waveform Curve Initial X,Y Array
-        private double[] X_Waveform_Values = new double[500];
-        private double[] Y_Waveform_Values = new double[500];
-
         private bool FFT_Size_Changed = false;
         private double[] Magnitude = new double[500]; //Magnitude
         private double[] Frequency = new double[500]; //Frequency
@@ -39,7 +34,10 @@ namespace FFT_Waterfall
         //Spectrogram Data Array
         private readonly int Waterfall_History = 99;
         private double?[,] Waterfall_Buffer;
-        private double?[,] Waterfall_PastFrame;
+
+        // Waterfall width cap: a 1M-point record has 500k bins, and 100 rows of double? at full width would take 800 MB
+        private const int Waterfall_Max_Columns = 4096;
+        private int Waterfall_Columns => Waterfall_Buffer?.GetLength(1) ?? 1;
 
         //These timers periodically check for any data inserted into Data_Queue, and processs it and insert it into the graph
         private System.Timers.Timer Waveform_Data_Process;
@@ -60,8 +58,8 @@ namespace FFT_Waterfall
             this.Y_AXIS_Units_Custom = Y_AXIS_Units_Custom;
             dB_Select_Menu_Header = "dB" + Y_AXIS_Units_Custom + " rms";
             Linear_Select_Menu_Header = "Linear " + Y_AXIS_Units_Custom + "rms";
-            Initialize_FFT_Averaging();
             Initialize_Arrays(FFT_Size);
+            Initialize_FFT_Menus();
             Graph_RightClick_Menu();
             Initialize_Waveform_Curve(Channel_Title, Color, Y_AXIS_Units_Custom);
             Initialize_Plottable_Peaks();
@@ -95,6 +93,7 @@ namespace FFT_Waterfall
             Phase_Waveform.MaxRenderIndex = 0;
             Graph.Plot.YAxis.Ticks(false);
             Phase_Waveform.IsVisible = false;
+            FFT_View = new Spectrum_View(Graph, FFT_Waveform, Phase_Waveform);
 
             Graph.Plot.Layout(left: 0, right: 100, bottom: 0, top: 0, padding: 0);
 
@@ -133,7 +132,6 @@ namespace FFT_Waterfall
         private void Initialize_Arrays(int Length)
         {
             Waterfall_Buffer = new double?[(Waterfall_History + 1), Length];
-            Waterfall_PastFrame = new double?[(Waterfall_History + 1), Length];
         }
 
         private void Waveform_Data_Process_Graph(object sender, EventArgs e)
@@ -147,49 +145,27 @@ namespace FFT_Waterfall
                     {
                         (Total_Time, Start_Time, Stop_Time, Channel_Info) = (CH.Total_Time, CH.Start_Time, CH.Stop_Time, CH.Channel_Info);
 
-                        if (Data_Points == CH.Data_Points)
-                        {
-                            System.Array.Copy(CH.X_Data, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(CH.Y_Data, Y_Waveform_Values, Data_Points);
-                        }
-                        else
-                        {
-                            Data_Points = CH.Data_Points;
-                            X_Waveform_Values = new double[Data_Points];
-                            Y_Waveform_Values = new double[Data_Points];
-                            System.Array.Copy(CH.X_Data, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(CH.Y_Data, Y_Waveform_Values, Data_Points);
+                        Data_Points = CH.Data_Points;
+                        Interpolation_isDisabled = false;
 
-                            Reset_FFT_Waterfall_Array();
-                        }
+                        Compute_Spectrum(CH);
 
-                        if (Interpolation_isDisabled)
-                        {
-                            Reset_FFT_Waterfall_Array();
-                            Interpolation_isDisabled = false;
-                        }
-
-                        FFT_Window_Apply();
-                        FFT_Waveform_Updater();
-
-                        if (FFT_Average_IsEnabled)
-                        {
-                            //Average in linear power (RMS averaging); averaging dB values directly biases noise low
-                            NX_StarWave.Signal_Processing.Spectrum_Scaling.To_Power(Magnitude, Data_Points / 2, Magnitude_dBVrms);
-                            FFT_Average.Add_Waveform_to_Waveform_2D_Array(Frequency, Magnitude, Data_Points / 2, FFT_Average_Value);
-                            (double[] Frequency_Average_Waveform, double[] Magnitude_Average_Waveform) = FFT_Average.Averaged_Waveform();
-                            System.Array.Copy(Magnitude_Average_Waveform, Magnitude, Data_Points / 2);
-                            NX_StarWave.Signal_Processing.Spectrum_Scaling.From_Power(Magnitude, Data_Points / 2, Magnitude_dBVrms);
-                        }
-
-                        if (Apply_Interpolation)
+                        if (Apply_Interpolation && FFT_Bins <= Spectrum_View.Interpolation_Limit)
                         {
                             Apply_Selected_Interploation_Data();
+                            FFT_Min_Max_Updater();
                         }
 
-                        Update_Waterfall_Data(Magnitude);
+                        // New FFT length or interpolation factor: restart the waterfall with the new width
+                        int columns = Math.Min(Magnitude.Length, Waterfall_Max_Columns);
+                        if (Waterfall_Buffer == null || Waterfall_Buffer.GetLength(1) != columns)
+                        {
+                            Initialize_Arrays(columns);
+                            FFT_Size_Changed = true;
+                        }
+                        FFT_Size = Magnitude.Length;
 
-                        FFT_Min_Max_Updater();
+                        Update_Waterfall_Data(Magnitude);
 
                         if (Show_Peak_Feature)
                         {
@@ -222,102 +198,6 @@ namespace FFT_Waterfall
             Waveform_Data_Process.Enabled = true;
         }
 
-        private void Reset_FFT_Waterfall_Array()
-        {
-            // A reset is require when interpolation is disabled, as the fft size changes
-            FFT_Size = (int)(Data_Points / 2);
-            Initialize_Arrays(FFT_Size);
-            FFT_Size_Changed = true;
-            Interpolation_Resample_Factor_PastValue = 0;
-        }
-
-        private void FFT_Window_Apply()
-        {
-            (bool isWindow, double[] Window_data) = FFT_Window_Array_Generate();
-            if (isWindow == true)
-            {
-                FFT_Window_Gain_Correction = Window_data.Length / Window_data.Sum();
-                for (int i = 0; i < Y_Waveform_Values.Length; i++)
-                {
-                    Y_Waveform_Values[i] = Y_Waveform_Values[i] * Window_data[i];
-                }
-            }
-            else
-            {
-                FFT_Window_Gain_Correction = 1;
-            }
-        }
-
-        private void FFT_Waveform_Updater()
-        {
-            SampleRate = Data_Points / Total_Time;
-            Complex[] Samples = new Complex[(int)Data_Points];
-            for (int i = 0; i < Data_Points; i++)
-            {
-                Samples[i] = new Complex(Y_Waveform_Values[i], 0.0);
-            }
-            Fourier.Forward(Samples, options: FourierOptions.NoScaling);
-            Magnitude = new double[Samples.Length / 2];
-            Frequency = new double[Samples.Length / 2];
-            Phase = new double[Samples.Length / 2];
-            if (Magnitude_dBVrms == true)
-            {
-                for (int i = 0; i < (Samples.Length / 2); i++)
-                {
-                    double Magnitude = NX_StarWave.Signal_Processing.Spectrum_Scaling.To_dB(NX_StarWave.Signal_Processing.Spectrum_Scaling.Bin_Rms(i, Data_Points, FFT_Window_Gain_Correction, Samples[i].Magnitude));
-                    this.Magnitude[i] = Magnitude;
-                    Frequency[i] = (SampleRate / Data_Points) * i;
-                    if (Calculate_Phase)
-                    {
-                        if (Magnitude < Phase_dB_Magnitude_suppression_Value)
-                        {
-                            Phase[i] = 0;
-                        }
-                        else
-                        {
-                            if (isPhase_Degrees)
-                            {
-                                Phase[i] = Samples[i].Phase * (180 / Math.PI);
-                            }
-                            else
-                            {
-                                Phase[i] = Samples[i].Phase;
-                            }
-                        }
-                    }
-                }
-                Phase[0] = 0; //Initial Phase value is set to 0
-            }
-            else
-            {
-                for (int i = 0; i < (Samples.Length / 2); i++)
-                {
-                    Magnitude[i] = NX_StarWave.Signal_Processing.Spectrum_Scaling.Bin_Rms(i, Data_Points, FFT_Window_Gain_Correction, Samples[i].Magnitude);
-                    Frequency[i] = (SampleRate / Data_Points) * i;
-                    if (Calculate_Phase)
-                    {
-                        double Magnitude = NX_StarWave.Signal_Processing.Spectrum_Scaling.To_dB(NX_StarWave.Signal_Processing.Spectrum_Scaling.Bin_Rms(i, Data_Points, FFT_Window_Gain_Correction, Samples[i].Magnitude));
-                        if (Magnitude < Phase_dB_Magnitude_suppression_Value)
-                        {
-                            Phase[i] = 0;
-                        }
-                        else
-                        {
-                            if (isPhase_Degrees)
-                            {
-                                Phase[i] = Samples[i].Phase * (180 / Math.PI);
-                            }
-                            else
-                            {
-                                Phase[i] = Samples[i].Phase;
-                            }
-                        }
-                    }
-                }
-                Phase[0] = 0; //Initial Phase value is set to 0
-            }
-        }
-
         private void FFT_Min_Max_Updater()
         {
             FFT_Max = Magnitude.Max();
@@ -326,17 +206,24 @@ namespace FFT_Waterfall
 
         private void Update_Waterfall_Data(double[] Current_FFT_Data)
         {
-            // Compute the new Waterfall frame
-            for (int x = Waterfall_History; x >= 0; x--)
+            // Scroll one row (a single block move of the whole history) and write the newest spectrum in the last row
+            int width = Waterfall_Buffer.GetLength(1);
+            Array.Copy(Waterfall_Buffer, width, Waterfall_Buffer, 0, Waterfall_History * width);
+            int last = Waterfall_History;
+            int n = Current_FFT_Data.Length;
+            if (n <= width)
             {
-                for (int y = 0; y < Current_FFT_Data.Length; y++)
-                {
-                    Waterfall_Buffer[x, y] = (x == Waterfall_History) ? Current_FFT_Data[y] : Waterfall_PastFrame[x + 1, y];
-                }
+                for (int y = 0; y < n; y++) Waterfall_Buffer[last, y] = Current_FFT_Data[y];
+                return;
             }
-
-            // Preserve the past frame, as current Waterfall is computed based on last + Xy fft values
-            Array.Copy(Waterfall_Buffer, Waterfall_PastFrame, Waterfall_Buffer.Length);
+            // More bins than columns: each column shows the highest bin it covers (a narrow tone never disappears)
+            for (int c = 0; c < width; c++)
+            {
+                int b0 = (int)((long)n * c / width), b1 = (int)((long)n * (c + 1) / width);
+                double max = Current_FFT_Data[b0];
+                for (int y = b0 + 1; y < b1; y++) if (Current_FFT_Data[y] > max) max = Current_FFT_Data[y];
+                Waterfall_Buffer[last, c] = max;
+            }
         }
 
         private void Update_Spectrogram_Plot()
@@ -353,17 +240,7 @@ namespace FFT_Waterfall
 
         private void Update_FFT_Plot()
         {
-            FFT_Waveform.MaxRenderIndex = 0;
-            FFT_Waveform.Xs = Frequency;
-            FFT_Waveform.Ys = Magnitude;
-            FFT_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            if (Calculate_Phase)
-            {
-                Phase_Waveform.MaxRenderIndex = 0;
-                Phase_Waveform.Xs = Frequency;
-                Phase_Waveform.Ys = Phase;
-                Phase_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            }
+            FFT_View.Show(Frequency, Magnitude, Calculate_Phase ? Phase : null, Auto_Axis_Enable.IsChecked);
         }
 
         private void Graph_Render()

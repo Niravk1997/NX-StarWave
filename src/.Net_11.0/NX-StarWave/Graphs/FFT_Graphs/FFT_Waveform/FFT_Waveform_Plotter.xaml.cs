@@ -1,14 +1,12 @@
-﻿using AvalonDock;
+using FFT_Shared;
+using AvalonDock;
 using Axis_Scale_Config;
 using MahApps.Metro.Controls;
-using MathNet.Numerics.IntegralTransforms;
-using MathNet.Numerics.Statistics;
 using NX_StarWave.Misc;
 using NX_StarWave.Waveform_Model_Classes;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
-using System.Numerics;
 using System.Windows.Threading;
 
 namespace FFT_Waveform
@@ -28,9 +26,12 @@ namespace FFT_Waveform
         private ScottPlot.Plottable.SignalPlotXY Phase_Waveform;
 
         //Waveform Curve Initial X,Y Array
+        // The record's own arrays (shared read-only with the other windows: never copied, a 500M-point record is 8 GB)
         private double[] X_Waveform_Values = new double[500];
-        private double[] Y_Waveform_Values = new double[500];
         private double[] True_Y_Waveform_Values = new double[500];
+
+        // Draws the record (min/max envelope above 1M samples, optionally times the FFT window)
+        private Waveform_View Waveform_Display;
 
         private double[] Magnitude = new double[500]; //Magnitude
         private double[] Frequency = new double[500]; //Frequency
@@ -51,7 +52,7 @@ namespace FFT_Waveform
             InitializeComponent();
             DataContext = this;
             this.Channel_Title = Channel_Title;
-            Initialize_FFT_Averaging();
+            Initialize_FFT_Menus();
             Graph_RightClick_Menu();
             Initialize_Waveform_Curve(Channel_Title, Color);
             Initialize_Plottable_Peaks();
@@ -94,9 +95,11 @@ namespace FFT_Waveform
             Phase_Waveform.YAxisIndex = 1;
             Graph.Plot.YAxis2.Ticks(false);
             Phase_Waveform.IsVisible = false;
+            FFT_View = new Spectrum_View(Graph, FFT_Waveform, Phase_Waveform);
 
             Waveform_Curve = Waveform_Graph.Plot.AddSignalXY(X_Waveform_Values, True_Y_Waveform_Values, color: System.Drawing.ColorTranslator.FromHtml(Color), label: Label);
             Waveform_Curve.MaxRenderIndex = 0;
+            Waveform_Display = new Waveform_View(Waveform_Graph, Waveform_Curve);
             Waveform_Graph.Plot.XAxis.Label("Time (s)");
             Waveform_Graph.Plot.YAxis.Label("Voltage (V)");
             Graph.Render();
@@ -122,50 +125,19 @@ namespace FFT_Waveform
                     {
                         (Total_Time, Start_Time, Stop_Time, Channel_Info) = (CH.Total_Time, CH.Start_Time, CH.Stop_Time, CH.Channel_Info);
 
-                        if (Data_Points == CH.Data_Points)
-                        {
-                            System.Array.Copy(CH.X_Data, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(CH.Y_Data, Y_Waveform_Values, Data_Points);
-                        }
-                        else
-                        {
-                            Data_Points = CH.Data_Points;
-                            FFT_Size = Data_Points / 2;
-                            X_Waveform_Values = new double[Data_Points];
-                            Y_Waveform_Values = new double[Data_Points];
-                            System.Array.Copy(CH.X_Data, X_Waveform_Values, Data_Points);
-                            System.Array.Copy(CH.Y_Data, Y_Waveform_Values, Data_Points);
-                        }
-
-                        if (Interpolation_isDisabled)
-                        {
-                            FFT_Size = Data_Points / 2;
-                            Interpolation_isDisabled = false;
-                        }
-
-                        True_Y_Waveform_Values = new double[Data_Points];
-                        System.Array.Copy(Y_Waveform_Values, True_Y_Waveform_Values, Data_Points);
+                        Data_Points = Math.Min(CH.Data_Points, Math.Min(CH.X_Data.Length, CH.Y_Data.Length));
+                        X_Waveform_Values = CH.X_Data;
+                        True_Y_Waveform_Values = CH.Y_Data;
+                        Interpolation_isDisabled = false;
 
                         Waveform_Measurements_Updater();
-                        FFT_Window_Apply();
-                        FFT_Waveform_Updater();
+                        Compute_Spectrum(CH);
 
-                        if (FFT_Average_IsEnabled)
-                        {
-                            //Average in linear power (RMS averaging); averaging dB values directly biases noise low
-                            NX_StarWave.Signal_Processing.Spectrum_Scaling.To_Power(Magnitude, Data_Points / 2, Magnitude_dBVrms);
-                            FFT_Average.Add_Waveform_to_Waveform_2D_Array(Frequency, Magnitude, Data_Points / 2, FFT_Average_Value);
-                            (double[] Frequency_Average_Waveform, double[] Magnitude_Average_Waveform) = FFT_Average.Averaged_Waveform();
-                            System.Array.Copy(Magnitude_Average_Waveform, Magnitude, Data_Points / 2);
-                            NX_StarWave.Signal_Processing.Spectrum_Scaling.From_Power(Magnitude, Data_Points / 2, Magnitude_dBVrms);
-                        }
-
-                        if (Apply_Interpolation)
+                        if (Apply_Interpolation && FFT_Bins <= Spectrum_View.Interpolation_Limit)
                         {
                             Apply_Selected_Interploation_Data();
+                            FFT_Min_Max_Updater();
                         }
-
-                        FFT_Min_Max_Updater();
 
                         if (Show_Peak_Feature)
                         {
@@ -200,96 +172,41 @@ namespace FFT_Waveform
 
         private void Waveform_Measurements_Updater()
         {
-            Wavefrom_Mean = ArrayStatistics.Mean(Y_Waveform_Values);
-            Wavefrom_MAX = ArrayStatistics.Maximum(Y_Waveform_Values);
-            Wavefrom_MIN = ArrayStatistics.Minimum(Y_Waveform_Values);
-            Wavefrom_PKPK = Wavefrom_MAX - Wavefrom_MIN;
-            Wavefrom_RMS = ArrayStatistics.RootMeanSquare(Y_Waveform_Values);
-        }
-
-        private void FFT_Window_Apply()
-        {
-            (bool isWindow, double[] Window_data) = FFT_Window_Array_Generate();
-            if (isWindow == true)
+            // One pass for mean, max, min and RMS, in parallel blocks for long records
+            double[] y = True_Y_Waveform_Values;
+            int n = Data_Points;
+            const int Block = 1 << 20;
+            int blocks = Math.Max(1, (n + Block - 1) / Block);
+            var sums = new (double sum, double sum_sq, double max, double min)[blocks];
+            void Pass(int b)
             {
-                FFT_Window_Gain_Correction = Window_data.Length / Window_data.Sum();
-                for (int i = 0; i < Y_Waveform_Values.Length; i++)
+                int a = b * Block, end = Math.Min(n, a + Block);
+                double sum = 0, sum_sq = 0, max = double.NegativeInfinity, min = double.PositiveInfinity;
+                for (int i = a; i < end; i++)
                 {
-                    Y_Waveform_Values[i] = Y_Waveform_Values[i] * Window_data[i];
+                    double v = y[i];
+                    sum += v;
+                    sum_sq += v * v;
+                    if (v > max) max = v;
+                    if (v < min) min = v;
                 }
+                sums[b] = (sum, sum_sq, max, min);
             }
-            else
+            if (blocks == 1) Pass(0);
+            else System.Threading.Tasks.Parallel.For(0, blocks, Pass);
+            double total = 0, total_sq = 0, all_max = double.NegativeInfinity, all_min = double.PositiveInfinity;
+            foreach (var t in sums)
             {
-                FFT_Window_Gain_Correction = 1;
+                total += t.sum; total_sq += t.sum_sq;
+                if (t.max > all_max) all_max = t.max;
+                if (t.min < all_min) all_min = t.min;
             }
-        }
-
-        private void FFT_Waveform_Updater()
-        {
-            SampleRate = Data_Points / Total_Time;
-            Complex[] Samples = new Complex[(int)Data_Points];
-            for (int i = 0; i < Data_Points; i++)
-            {
-                Samples[i] = new Complex(Y_Waveform_Values[i], 0.0);
-            }
-            Fourier.Forward(Samples, options: FourierOptions.NoScaling);
-            Magnitude = new double[Samples.Length / 2];
-            Frequency = new double[Samples.Length / 2];
-            Phase = new double[Samples.Length / 2];
-            if (Magnitude_dBVrms == true)
-            {
-                for (int i = 0; i < (Samples.Length / 2); i++)
-                {
-                    double Magnitude = NX_StarWave.Signal_Processing.Spectrum_Scaling.To_dB(NX_StarWave.Signal_Processing.Spectrum_Scaling.Bin_Rms(i, Data_Points, FFT_Window_Gain_Correction, Samples[i].Magnitude));
-                    this.Magnitude[i] = Magnitude;
-                    Frequency[i] = (SampleRate / Data_Points) * i;
-                    if (Calculate_Phase)
-                    {
-                        if (Magnitude < Phase_dB_Magnitude_suppression_Value)
-                        {
-                            Phase[i] = 0;
-                        }
-                        else
-                        {
-                            if (isPhase_Degrees)
-                            {
-                                Phase[i] = Samples[i].Phase * (180.0 / Math.PI);
-                            }
-                            else
-                            {
-                                Phase[i] = Samples[i].Phase;
-                            }
-                        }
-                    }
-                }
-            }
-            else
-            {
-                for (int i = 0; i < (Samples.Length / 2); i++)
-                {
-                    Magnitude[i] = NX_StarWave.Signal_Processing.Spectrum_Scaling.Bin_Rms(i, Data_Points, FFT_Window_Gain_Correction, Samples[i].Magnitude);
-                    Frequency[i] = (SampleRate / Data_Points) * i;
-                    if (Calculate_Phase)
-                    {
-                        double Magnitude = NX_StarWave.Signal_Processing.Spectrum_Scaling.To_dB(NX_StarWave.Signal_Processing.Spectrum_Scaling.Bin_Rms(i, Data_Points, FFT_Window_Gain_Correction, Samples[i].Magnitude));
-                        if (Magnitude < Phase_dB_Magnitude_suppression_Value)
-                        {
-                            Phase[i] = 0;
-                        }
-                        else
-                        {
-                            if (isPhase_Degrees)
-                            {
-                                Phase[i] = Samples[i].Phase * (180.0 / Math.PI);
-                            }
-                            else
-                            {
-                                Phase[i] = Samples[i].Phase;
-                            }
-                        }
-                    }
-                }
-            }
+            int count = Math.Max(1, n);
+            Wavefrom_Mean = total / count;
+            Wavefrom_MAX = all_max;
+            Wavefrom_MIN = all_min;
+            Wavefrom_PKPK = all_max - all_min;
+            Wavefrom_RMS = Math.Sqrt(total_sq / count);
         }
 
         private void FFT_Min_Max_Updater()
@@ -300,31 +217,11 @@ namespace FFT_Waveform
 
         private void Graph_Render()
         {
-            FFT_Waveform.MaxRenderIndex = 0;
-            FFT_Waveform.Xs = Frequency;
-            FFT_Waveform.Ys = Magnitude;
-            FFT_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            if (Show_Oscilloscope_Data == true)
-            {
-                Waveform_Curve.MaxRenderIndex = 0;
-                Waveform_Curve.Xs = X_Waveform_Values;
-                Waveform_Curve.Ys = True_Y_Waveform_Values;
-                Waveform_Curve.MaxRenderIndex = X_Waveform_Values.Length - 1;
-            }
-            else
-            {
-                Waveform_Curve.MaxRenderIndex = 0;
-                Waveform_Curve.Xs = X_Waveform_Values;
-                Waveform_Curve.Ys = Y_Waveform_Values;
-                Waveform_Curve.MaxRenderIndex = X_Waveform_Values.Length - 1;
-            }
-            if (Calculate_Phase)
-            {
-                Phase_Waveform.MaxRenderIndex = 0;
-                Phase_Waveform.Xs = Frequency;
-                Phase_Waveform.Ys = Phase;
-                Phase_Waveform.MaxRenderIndex = Frequency.Length - 1;
-            }
+            FFT_View.Show(Frequency, Magnitude, Calculate_Phase ? Phase : null, Auto_Axis_Enable.IsChecked);
+            // "Show FFT Window Data": the samples the FFT used, times the window (zero elsewhere)
+            bool windowed = !Show_Oscilloscope_Data && Last_Spectrum != null && Spectrum.Window != null;
+            Waveform_Display.Show(X_Waveform_Values, True_Y_Waveform_Values, Data_Points, Waveform_Auto_Axis,
+                windowed ? Spectrum.Window : null, windowed ? Last_Spectrum.First_Sample : 0);
             Information_Tab_Updater();
             if (Show_Peak_Feature)
             {

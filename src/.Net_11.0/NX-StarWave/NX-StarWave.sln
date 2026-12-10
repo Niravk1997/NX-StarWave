@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NX-StarWave.Tests", "..\NX-
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NodifyMath.Tests", "..\NodifyMath.Tests\NodifyMath.Tests.csproj", "{E58A1539-6CE0-4352-A618-77351EA52576}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NX-StarWave.DSP", "..\NX-StarWave.DSP\NX-StarWave.DSP.csproj", "{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x64.Build.0 = Release|Any CPU
 		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x86.ActiveCfg = Release|Any CPU
 		{E58A1539-6CE0-4352-A618-77351EA52576}.Release|x86.Build.0 = Release|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Debug|x64.Build.0 = Debug|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Debug|x86.Build.0 = Debug|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Release|x64.ActiveCfg = Release|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Release|x64.Build.0 = Release|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Release|x86.ActiveCfg = Release|Any CPU
+		{5641B5E5-312C-45A3-8BE7-4EF51DD306BF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

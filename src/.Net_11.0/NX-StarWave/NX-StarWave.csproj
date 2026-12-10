@@ -88,4 +88,8 @@
     <PackageReference Include="IviFoundation.Visa" Version="8.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- FFT / spectrum, interpolation and persistence code shared by all windows -->
+    <ProjectReference Include="..\NX-StarWave.DSP\NX-StarWave.DSP.csproj" />
+  </ItemGroup>
 </Project>

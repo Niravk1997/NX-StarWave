@@ -303,18 +303,13 @@ namespace FFT_Waterfall
                 int Gated_Arrays_DataPoints_Count = (Gated_Stop_Index - Gated_Start_Index) + 1;
                 if (Gated_Arrays_DataPoints_Count > 1)
                 {
-                    double[] Gated_X_Array = new double[Gated_Arrays_DataPoints_Count];
-                    double[] Gated_Y_Array = new double[Gated_Arrays_DataPoints_Count];
-
-                    Array.Copy(X_Waveform_Values, Gated_Start_Index, Gated_X_Array, 0, Gated_Arrays_DataPoints_Count);
-                    Array.Copy(Y_Waveform_Values, Gated_Start_Index, Gated_Y_Array, 0, Gated_Arrays_DataPoints_Count);
 
                     int Total_HighestPoints_Found = Gated_Arrays_DataPoints_Count;
 
                     double[] X_HighestPoints_Value;
                     double[] Y_HighestPoints_Value;
 
-                    IOrderedEnumerable<Tuple<double, double>> Highest_Points = HighestPoints_Finder(Gated_Y_Array, Gated_X_Array, Gated_Arrays_DataPoints_Count);
+                    IOrderedEnumerable<Tuple<double, double>> Highest_Points = HighestPoints_Finder(Y_Waveform_Values, X_Waveform_Values, Gated_Start_Index, Gated_Arrays_DataPoints_Count);
 
                     if (Gated_Arrays_DataPoints_Count <= 10)
                     {
@@ -436,16 +431,14 @@ namespace FFT_Waterfall
             }
         }
 
-        private IOrderedEnumerable<Tuple<double, double>> HighestPoints_Finder(double[] Gated_Y_Array, double[] Gated_X_Array, int Gated_Arrays_DataPoints_Count)
+        // The 10 highest points of the gate, found in one pass without copying or sorting the gate
+        private IOrderedEnumerable<Tuple<double, double>> HighestPoints_Finder(double[] Y_Values, double[] X_Values, int Start_Index, int Count)
         {
-            List<Tuple<double, double>> Unsorted_Y_Array = new List<Tuple<double, double>>(Gated_Arrays_DataPoints_Count);
-            for (int i = 0; i < Gated_Arrays_DataPoints_Count; i++)
-            {
-                Unsorted_Y_Array.Add(new Tuple<double, double>(Gated_X_Array[i], Gated_Y_Array[i]));
-            }
-            IOrderedEnumerable<Tuple<double, double>> Sorted_XY_Array = Unsorted_Y_Array.OrderByDescending(x => x.Item2);
-
-            return Sorted_XY_Array;
+            int[] Index = new int[10];
+            int Found = NX_StarWave.Signal_Processing.Peak_Search.Find_Highest(Y_Values, Start_Index, Start_Index + Count, 10, Index);
+            var Points = new List<Tuple<double, double>>(Found);
+            for (int i = 0; i < Found; i++) Points.Add(new Tuple<double, double>(X_Values[Index[i]], Y_Values[Index[i]]));
+            return Points.OrderByDescending(x => x.Item2);
         }
 
         private void Visible_HighestPoints(int Selected)

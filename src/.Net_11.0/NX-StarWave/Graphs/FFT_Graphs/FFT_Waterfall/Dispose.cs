@@ -11,16 +11,17 @@ namespace FFT_Waterfall
             {
                 Waveform_Data_Queue.Dispose();
                 Waveform_Data_Process.Dispose();
+                FFT_View?.Release();
+                Spectrum.Release();
                 Graph.Plot.Clear();
                 FFT_Waveform = null;
                 Waveform_Data_Process = null;
                 Waveform_Data_Queue = null;
                 Phase_Waveform = null;
-                X_Waveform_Values = null;
-                Y_Waveform_Values = null;
                 Magnitude = null;
                 Frequency = null;
                 Phase = null;
+                Waterfall_Buffer = null;
                 this.Close();
             }
             catch (Exception)
